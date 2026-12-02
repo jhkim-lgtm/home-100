@@ -267,7 +267,7 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
     <button class="chip fav" id="favonly">♥ 내 선택</button>
     <div class="sel"><select id="sort">
       <option value="rank">추천순</option><option value="p2">⚡ 특급 우선</option><option value="prom">언덕 위(돌출) 순</option><option value="rent">월세 낮은순</option><option value="rentd">월세 높은순</option><option value="py">넓은순</option>
-      <option value="ppy">평당 월세 낮은순</option><option value="dh">집(회나무로)에서 가까운순</option><option value="ds">서울숲역에서 가까운순</option><option value="dep">보증금 낮은순</option><option value="confirm">최근 확인순</option><option value="nph">사진 많은순</option>
+      <option value="ppy">평당 월세 낮은순</option><option value="dh">집에서 가까운순</option><option value="ds">서울숲역에서 가까운순</option><option value="dep">보증금 낮은순</option><option value="confirm">최근 확인순</option><option value="nph">사진 많은순</option>
     </select></div>
     <button class="chip" id="reset">초기화</button>
   </div>
@@ -283,7 +283,7 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
   <div class="grid" id="grid"></div>
   <div class="empty" id="empty" style="display:none">조건에 맞는 매물이 없습니다.</div>
   <div class="foot">
-    <p>기준점: 집(회나무로73·이태원동 5-7)과 서울숲역. 월세·보증금 단위는 만원이며 네이버·직방·다방 원문 기준(<span id="footer-date">수집일 확인 중</span>)으로, 현재 거래 상태와 실제 조건은 중개사 통화로 확인합니다.</p>
+    <p>기준점: 집(용산구)과 서울숲역. 월세·보증금 단위는 만원이며 네이버·직방·다방 원문 기준(<span id="footer-date">수집일 확인 중</span>)으로, 현재 거래 상태와 실제 조건은 중개사 통화로 확인합니다.</p>
     <p>법인 계약 판정은 설명문·용도(상가주택·근생·다가구 전체) 기준 1차 힌트입니다. 다방은 동까지만 주소가 공개되고, 세대수 0은 건축물대장 미기재입니다. ♥ 선택·메모·👁 본 매물 표시는 이 브라우저에만 저장됩니다(휴대폰과 PC는 따로). 상세를 열면 자동으로 '봤음'이 되고, 배지를 누르면 수동으로 바꿀 수 있습니다. 지도는 OpenStreetMap(© OpenStreetMap contributors) 기반이며, 다방 매물은 동까지만 공개돼 좌표로 추정한 위치(반경 100m)와 지번을 표시합니다. 고도는 SRTM 30m 자료입니다. ⚡특급 '추정'은 건물 주차대수·세대수·설명문으로 계산한 값이라 세대 배정은 통화 확인이 필요합니다.</p>
   </div>
 </main>
@@ -425,7 +425,7 @@ function drawDetail(){
   const r=cur, pos=list.findIndex(x=>x.k===r.k);
   const kv=[['주소',r.addr],['유형',`${r.type}${r.sub&&r.sub!==r.type?` · ${r.sub}`:''}${r.usage?` · 용도 ${r.usage}`:''}`],['면적',`전용 ${pyf(r)}${r.excl?` (${r.excl}㎡)`:''}${r.sup&&r.sup!==r.excl?` · 공급 ${r.sup}㎡`:''}`],
     ['층·구조',`${r.floor}층${r.rooms?` · 방 ${r.rooms}`:''}${r.baths?` · 욕실 ${r.baths}`:''}${r.dir?` · ${r.dir}`:''}`],['세대수',r.hh?`${r.hh}세대 (건축물대장)`:'미기재 · 중개사 확인'],['입주',r.movein||'미기재'],['주차',r.park||'미기재'],['사용승인',r.apr||'-'],['관리비',r.manage||'미기재'],
-    ['거리',`집(회나무로73) ${km(r.dh)} · 서울숲역 ${km(r.ds)}`],['원문 확인일',r.confirm||'-'],['중개사',r.realtor||'-'],['게시 상태',r.status==='gone'?`⛔ 내려감 ${r.goneAt||''}${r.goneWhy?' · '+r.goneWhy:''}`:`게시 중 · 마지막 확인 ${r.lastSeen||D.built}${r.relistFrom?' · 🔁 재등록(이전 번호 '+r.relistFrom.split('_')[1]+')':''}`],['처음 발견',r.firstSeen||'-'],['가격 변동',r.chg||'없음'],['취향 점수(자동)',r.taste!=null?`${r.taste}점${r.tasteWhy&&r.tasteWhy.length?' · '+r.tasteWhy.join(', '):''}`:'-']].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+    ['거리',`집 ${km(r.dh)} · 서울숲역 ${km(r.ds)}`],['원문 확인일',r.confirm||'-'],['중개사',r.realtor||'-'],['게시 상태',r.status==='gone'?`⛔ 내려감 ${r.goneAt||''}${r.goneWhy?' · '+r.goneWhy:''}`:`게시 중 · 마지막 확인 ${r.lastSeen||D.built}${r.relistFrom?' · 🔁 재등록(이전 번호 '+r.relistFrom.split('_')[1]+')':''}`],['처음 발견',r.firstSeen||'-'],['가격 변동',r.chg||'없음'],['취향 점수(자동)',r.taste!=null?`${r.taste}점${r.tasteWhy&&r.tasteWhy.length?' · '+r.tasteWhy.join(', '):''}`:'-']].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   const thumbs=r.nph?Array.from({length:r.nph},(_,i)=>`<img src="${img(r,i+1,1)}" data-i="${i}" class="${i===idx?'on':''}" alt="">`).join(''):'';
   $('#dlg').innerHTML=`<div class="dhead"><h2><span class="head-primary">${esc(listingTitle(r))}</span><span class="head-secondary">${esc(r.dong)} · ${esc(r.type)}${RM[r.k]?` · 추천 ${RM[r.k].i}`:''}${r.rank?` · ${r.rank}위`:''}</span></h2>
       <div class="nav"><button id="prev" ${pos<=0?'disabled':''}>← 이전</button><button id="next" ${pos>=list.length-1?'disabled':''}>다음 →</button></div><button class="x" id="close">✕</button></div>
@@ -474,7 +474,7 @@ function initMap(r){
     if(LMAP){LMAP.remove();LMAP=null}
     LMAP=L.map(el,{scrollWheelZoom:false,attributionControl:true}).setView([r.lat,r.lon],17);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(LMAP);
-    L.circleMarker([D.home.lat,D.home.lon],{radius:7,color:'#fff',weight:2,fillColor:'#ff5c8a',fillOpacity:1}).addTo(LMAP).bindTooltip('집 회나무로73',{permanent:true,direction:'right',offset:[8,0]});
+    if(D.home&&D.home.lat!=null){L.circleMarker([D.home.lat,D.home.lon],{radius:7,color:'#fff',weight:2,fillColor:'#ff5c8a',fillOpacity:1}).addTo(LMAP).bindTooltip('집',{permanent:true,direction:'right',offset:[8,0]});}
     L.circleMarker([D.sf.lat,D.sf.lon],{radius:7,color:'#fff',weight:2,fillColor:'#34c77b',fillOpacity:1}).addTo(LMAP).bindTooltip('서울숲역',{permanent:true,direction:'right',offset:[8,0]});
     if(r.loc==='approx'){ L.circle([r.lat,r.lon],{radius:100,color:'#ff3c3c',weight:2,fillColor:'#ff6b6b',fillOpacity:.18}).addTo(LMAP); L.circleMarker([r.lat,r.lon],{radius:6,color:'#fff',weight:2,fillColor:'#ff3c3c',fillOpacity:1}).addTo(LMAP).bindTooltip('추정 위치 (반경 100m)',{permanent:true,direction:'top',offset:[0,-8]}); }
     else { L.marker([r.lat,r.lon]).addTo(LMAP).bindTooltip(r.loc==='hidden'?'주소 비공개 · 좌표 기준':(r.addr||'매물'),{permanent:true,direction:'top',offset:[-15,-12]}); }
