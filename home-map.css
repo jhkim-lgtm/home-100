@@ -1,0 +1,74 @@
+.dmap.leaflet-container {
+  isolation: isolate;
+  font-family: inherit;
+  background: #e5edf1;
+  color: #102840;
+  touch-action: none;
+}
+
+/* The standalone thumbnail rule must not stretch map tiles or image overlays. */
+.dmap.leaflet-container .leaflet-pane img {
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+}
+
+.dmap .leaflet-control-zoom {
+  margin: 10px;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px #09243f42;
+}
+
+.dmap.leaflet-container .leaflet-control-zoom a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  background: #102d46f5;
+  color: #fff;
+  font-size: 24px;
+  border-color: #51758a;
+  border-radius: 0;
+  text-decoration: none;
+}
+
+.dmap.leaflet-container .leaflet-control-zoom a:hover { background: #174765; }
+.dmap.leaflet-container .leaflet-control-zoom a.leaflet-disabled { color: #96acbd; }
+.dmap.leaflet-container :focus-visible { outline: 3px solid #80ecfa; outline-offset: -4px; }
+.dmap.leaflet-container:focus-visible { outline: 3px solid #80ecfa; outline-offset: 2px; }
+
+.dmap .leaflet-tooltip {
+  border: none;
+  background: #122b42;
+  border-radius: 7px;
+  padding: 5px 9px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.dmap .leaflet-tooltip-top::before { border-top-color: #122b42; }
+.dmap .leaflet-control-attribution {
+  font-size: 12px;
+  line-height: 1.5;
+  background: #fffffff2;
+}
+.dmap .leaflet-control-attribution a { color: #164968; }
+.home-map-status:not(:empty) {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 800;
+  color: #fff;
+  background: #102d46f5;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 7px;
+  pointer-events: none;
+}
