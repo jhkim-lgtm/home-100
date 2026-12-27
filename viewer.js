@@ -1,7 +1,7 @@
 window.initializeHomeViewer = function initializeHomeViewer(){
 const D=window.DATA, $=s=>document.querySelector(s);
 const SRCK={'네이버':'naver','직방':'zigbang','다방':'dabang','당근':'daangn'}, SRCN={'네이버':'네이버부동산','직방':'직방','다방':'다방','당근':'당근부동산'};
-let tab='best', cur=null, idx=0, list=[], navList=[], filteredTotal=0;
+let cur=null, idx=0, list=[], navList=[];
 let scoreRanks=new Map();
 let returnFocus=null, returnKey='', listScroll=0, bodyStyles=null, historyPending=false;
 const NEWLIST=()=>[...D.top,...D.rest].filter(r=>r.isNew&&r.status!=='gone');
@@ -29,20 +29,6 @@ for(const row of ALL()){
   }
 }
 const TIERN={S:'최우선',A:'강력 추천',B:'대안'};
-const SCOPES=['best','all','new','view','reco','top','rest'];
-const scopeName={best:'베스트 20',all:'전체 매물',new:'신규 매물',view:'조망 추천',reco:'BK 추천',top:'100선',rest:'나머지 후보'};
-// Best 20 is selected by displayed score after the current filters.
-function scopeList(scope){
-  let rows;
-  if(scope==='best'||scope==='all')rows=ALL();
-  else if(scope==='new')rows=NEWLIST();
-  else if(scope==='view')rows=V.picks.map(p=>ALL().find(r=>r.k===p.k)).filter(Boolean);
-  else if(scope==='reco')rows=R.picks.map(p=>ALL().find(r=>r.k===p.k)).filter(Boolean);
-  else rows=scope==='top'?D.top:D.rest;
-  return rows.filter(r=>r.status!=='gone');
-}
-const baseList=()=>scopeList(st.fav?'all':tab);
-const poolCount=()=>baseList().length;
 const LS=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const SS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const normalizeFavorites=keys=>new Set((Array.isArray(keys)?keys:[]).filter(k=>typeof k==='string').map(resolve));
@@ -56,21 +42,21 @@ const scoreLabel=r=>{const score=scoreFor(r),name=preferenceProfile.matchedCount
 const SCORE_HELP='세대 주차, 전용면적, 화장실, 주택 유형과 독립성, 전망, 촬영에 참고할 구조, 방음 시설, 법인계약 표기를 반영한 조건 점수에 이 브라우저에서 하트를 누른 매물과의 유사도 가산점을 최대 30점 더합니다. 합계는 100점을 넘지 않으며, 확인된 하트가 5건 미만이면 가산 강도를 낮춥니다. 기존 추천 순위는 점수 동점일 때만 참고합니다. 기본 점수가 없으면 점수를 만들지 않습니다.';
 rebuildScores();
 function setSeen(k,v){ if(v)seen.add(k); else seen.delete(k); SS('h100.seen',[...seen]); const c=document.querySelector(`.card[data-k="${k}"]`); if(c){c.classList.toggle('seen',v); const e=c.querySelector('.eye'); if(e){e.classList.toggle('on',v); e.textContent=v?'봤음':'안 봄'}} updCount(); }
-const DEFAULT_STATE={uiRevision:'hearts-v1',collection:'best',q:'',zone:'',dong:'',type:'',src:'',rent:600,py:15,corp:false,imm:false,whole:false,p10:false,b2:false,p2:false,space:false,solo:false,size20:false,outlook:false,studio:false,sound:false,fav:false,eye:'',sort:'score'};
-const st={...DEFAULT_STATE};
-const saved=LS('h100.st');if(saved)Object.assign(st,saved);
-// Remove the former independent 'new' chip so it cannot invisibly restrict a scope.
-delete st.nw;delete st.gone;
+const DEFAULT_STATE={uiRevision:'priority-v1',q:'',zone:'',dong:'',type:'',src:'',rent:600,py:15,corp:false,imm:false,whole:false,recent:false,b2:false,p2:false,space:false,solo:false,size20:false,outlook:false,studio:false,sound:false,fav:false,eye:'',sort:'score'};
 const SORTS=['score','rent','rentd','py','ppy','dh','ds','dep','confirm','nph','p2','prom'];
-if(saved?.uiRevision!=='hearts-v1'||!SORTS.includes(st.sort))st.sort='score';
-st.uiRevision='hearts-v1';
-// Archived listings are an explicit visit, never the next page-load default.
-tab=SCOPES.includes(st.collection)&&st.collection!=='gone'?st.collection:'best';st.collection=tab;
+const st={...DEFAULT_STATE};
+function restoreFilters(saved){
+  // Retain user filters, never apply an obsolete collection or shortlist limit.
+  for(const key of Object.keys(DEFAULT_STATE))st[key]=saved?.[key]??DEFAULT_STATE[key];
+  if(st.uiRevision!==DEFAULT_STATE.uiRevision||!SORTS.includes(st.sort))st.sort='score';
+  st.uiRevision=DEFAULT_STATE.uiRevision;
+}
+restoreFilters(LS('h100.st'));
 const params=new URLSearchParams(location.search);
 const matchView=params.get('match')==='1';
 const sharedView=params.get('space')==='1'||matchView;
-if(sharedView){Object.assign(st,DEFAULT_STATE,{space:!matchView,p2:matchView,b2:matchView,collection:'all'});tab='all'}
-const switches=['corp','imm','whole','p10','b2','p2','space','solo','size20','outlook','studio','sound'];
+if(sharedView)Object.assign(st,DEFAULT_STATE,{space:!matchView,p2:matchView,b2:matchView});
+const switches=['corp','imm','whole','recent','b2','p2','space','solo','size20','outlook','studio','sound'];
 
 const won=v=>v==null?'-':(v>=10000?(v/10000).toFixed(v%10000?1:0)+'억':Math.round(v).toLocaleString('ko-KR')+'만');
 const pyf=r=>r.py?`${r.py.toFixed(r.py%1?1:0)}평`:'-';
@@ -106,7 +92,7 @@ function refreshPreferences(){
   rebuildScores();render();refreshDetailScore();
   if(!cur){
     window.scrollTo({top:scroll,behavior:'instant'});
-    if(card){const cards=[...document.querySelectorAll('.card')],replacement=cards.find(el=>el.dataset.k===key)||cards[Math.max(0,Math.min(oldIndex,cards.length-1))];(replacement?.querySelector(focusSelector)||$('#collection'))?.focus({preventScroll:true})}
+    if(card){const cards=[...document.querySelectorAll('.card')],replacement=cards.find(el=>el.dataset.k===key)||cards[Math.max(0,Math.min(oldIndex,cards.length-1))];(replacement?.querySelector(focusSelector)||$('#ftog'))?.focus({preventScroll:true})}
   }
 }
 window.addEventListener('storage',event=>{
@@ -138,18 +124,16 @@ function fillDong(){
   const sel=$('#dong'); Object.keys(m).sort((a,b)=>m[b]-m[a]).forEach(d=>{const o=document.createElement('option');o.value=d;o.textContent=`${d} (${m[d]})`;sel.appendChild(o)});
 }
 function syncUI(){
-  st.collection=tab;$('#collection').value=tab;
   $('#q').value=st.q; $('#zone').value=st.zone; $('#dong').value=st.dong; $('#type').value=st.type; $('#src').value=st.src; $('#sort').value=st.sort;
   $('#rent').value=st.rent; $('#rentv').textContent=st.rent+'만'; $('#py').value=st.py; $('#pyv').textContent=st.py+'평';
   switches.forEach(k=>{const el=$('#'+k);el.classList.toggle('on',!!st[k]);el.setAttribute('aria-pressed',String(!!st[k]))}); $('#favonly').classList.toggle('on',st.fav); const ef=$('#eyef'); ef.classList.toggle('on',!!st.eye); ef.textContent=st.eye==='seen'?'👁 본 매물만':(st.eye==='unseen'?'● 안 본 매물만':'👁 안 본 매물만');
-  document.querySelectorAll('.tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.tab===tab);b.setAttribute('aria-pressed',String(b.dataset.tab===tab))});
 }
 function filter(){
-  const src=baseList(); const q=st.q.trim().toLowerCase();
-  let out=src.filter(r=>{
+  const src=ALL(); const q=st.q.trim().toLowerCase();
+  const out=src.filter(r=>{
     if(st.zone&&r.zone!==st.zone)return false; if(st.dong&&r.dong!==st.dong)return false; if(st.type&&r.kindLabel!==st.type)return false; if(st.src&&r.src!==st.src)return false;
     if(r.rent!=null&&r.rent>st.rent)return false; if(r.py!=null&&r.py<st.py)return false;
-    if(st.corp&&r.cv==='check')return false; if(st.imm&&!r.imm)return false; if(st.whole&&!r.whole)return false; if(st.p10&&!r.pick10)return false; if(st.b2&&!(r.baths>=2))return false; if(st.p2&&!r.p2)return false; if(st.eye==='unseen'&&seen.has(r.k))return false; if(st.eye==='seen'&&!seen.has(r.k))return false; if(st.fav&&!favs.has(r.k))return false;
+    if(st.corp&&r.cv==='check')return false; if(st.imm&&!r.imm)return false; if(st.whole&&!r.whole)return false; if(st.recent&&!r.isNew)return false; if(st.b2&&!(r.baths>=2))return false; if(st.p2&&!r.p2)return false; if(st.eye==='unseen'&&seen.has(r.k))return false; if(st.eye==='seen'&&!seen.has(r.k))return false; if(st.fav&&!favs.has(r.k))return false;
     if(st.space&&!r.space || st.solo&&!r.whole&&!r.fit?.floor || st.outlook&&!r.fit?.view ||
        st.studio&&!(r.space||r.fit?.studio||r.fit?.shoot) || st.sound&&!r.fit?.sound || st.size20&&!((r.excl||(r.whole&&r.gross))>=66.1157))return false;
     if(q){const h=`${r.dong} ${r.addr} ${r.desc} ${r.realtor} ${r.type} ${r.sub} ${r.tags} ${r.rank} ${r.kindLabel} ${r.space?.label||""} ${r.space?.note||""}`.toLowerCase(); if(!h.includes(q))return false}
@@ -162,10 +146,9 @@ function filter(){
     ppy:(a,b)=>n(a.rent&&a.py?a.rent/a.py:null)-n(b.rent&&b.py?b.rent/b.py:null),dh:(a,b)=>n(a.dh)-n(b.dh),ds:(a,b)=>n(a.ds)-n(b.ds),dep:(a,b)=>n(a.dep)-n(b.dep),
     confirm:(a,b)=>(b.confirm||'').localeCompare(a.confirm||''),nph:(a,b)=>(b.nph||0)-(a.nph||0),p2:(a,b)=>((b.p2?1:0)-(a.p2?1:0)),prom:(a,b)=>(b.prom??-1e9)-(a.prom??-1e9)};
   const byDisplayedScore=out.slice().sort(byScore);
-  filteredTotal=out.length;
   scoreRanks=new Map(byDisplayedScore.filter(r=>scoreFor(r).total!=null).map((r,i)=>[r.k,i+1]));
-  if(tab==='best'&&!st.fav)out=byDisplayedScore.slice(0,20);
-  out.sort((a,b)=>(S[st.sort]||S.score)(a,b)||byScore(a,b));return out;
+  if(st.sort==='score')return byDisplayedScore;
+  return out.sort((a,b)=>S[st.sort](a,b)||byScore(a,b));
 }
 const previewIndex=new Map();
 const marks={
@@ -286,28 +269,17 @@ function render(){
   $('#showing').textContent=list.length+'건';
   $('#showing').title=`평수 ${st.py}평 이상 · 월세 ${st.rent}만 이하`;
   $('#apply').textContent=list.length+'건 보기';
-  const ri=$('#rintro'),pool=poolCount(),selection=tab==='view'?V:(tab==='reco'?R:null);
-  const guidance={
-    best:'게시 중인 전체 후보에 현재 필터를 먼저 적용한 뒤, 표시된 점수가 높은 20건을 고릅니다. 하트를 바꾸면 점수와 베스트 20도 갱신됩니다.',
-    all:'현재 게시 중인 매물을 검색합니다.',
-    new:`최근 ${D.newWindow||7}일 안에 처음 발견한 게시 중 매물을 표시 점수가 높은 순으로 확인합니다. 번호만 바뀐 재등록은 신규에서 제외합니다.`,
-    view:'기존 조망 추천 목록입니다. 사진과 추천 사유를 확인하고 실제 조망은 방문 시 확인하세요.',
-    reco:'기존 BK 맞춤 추천 목록입니다. 현재 게시 상태를 반영해 표시합니다.',
-    top:'현재 100선에 포함된 매물입니다. 추천순과 개별 조건으로 후보를 좁힐 수 있습니다.',
-    rest:'100선 외의 후보 매물입니다. 같은 필터로 비교할 수 있습니다.',
-  };
-  const criteria=selection?.criteria?.length?`<div class="crit">${selection.criteria.map(([a,b])=>`<div><b>${esc(a)}</b>${esc(b)}</div>`).join('')}</div>`:'';
+  const ri=$('#rintro');
   ri.classList.add('on');
-  ri.innerHTML=`<div class="scope-heading"><h2>${st.fav?'내 선택':scopeName[tab]}</h2><span>조건 일치 ${filteredTotal}건 · ${list.length}건 표시</span></div>
-    <details class="scope-criteria"><summary>선정·업데이트 기준</summary><p>${esc(st.fav?'선택한 매물만 표시합니다. 다른 필터도 함께 적용됩니다.':guidance[tab])}</p><p>${esc(SCORE_HELP)}</p>${criteria}
-    ${selection?.made?`<p>추천 작성 ${esc(selection.made)} · 게시 상태 점검 ${esc(D.built)}</p>`:`<p>게시 상태 점검 ${esc(D.built)} · 정기 수집 매일 07:40</p>`}
-    ${selection?.note?`<p>${esc(selection.note)}</p>`:''}</details>`;
+  ri.innerHTML=`<div class="scope-heading"><h2>${st.fav?'내 선택':'매물 목록'}</h2><span>조건 일치 ${list.length}건</span></div>
+    <details class="scope-criteria"><summary>추천·업데이트 기준</summary><p>${esc(SCORE_HELP)}</p>
+    <p>게시 상태 점검 ${esc(D.built)} · 정기 수집 매일 07:40</p></details>`;
   renderPreferences();
   updateFilterToggle();
   updCount();
   if(!sharedView)SS('h100.st',st);
 }
-function updCount(){ const base=poolCount(); const sn=list.filter(r=>seen.has(r.k)).length; $('#count').innerHTML=`<b style="color:var(--txt)">${list.length}건</b> / ${base}건 · ♥ ${ALL().filter(x=>favs.has(x.k)).length}건 선택 · 👁 본 매물 ${sn}건 · ● 안 본 매물 ${list.length-sn}건`; }
+function updCount(){ const base=ALL().length; const sn=list.filter(r=>seen.has(r.k)).length; $('#count').innerHTML=`<b style="color:var(--txt)">${list.length}건</b> / ${base}건 · ♥ ${ALL().filter(x=>favs.has(x.k)).length}건 선택 · 👁 본 매물 ${sn}건 · ● 안 본 매물 ${list.length-sn}건`; }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1600)}
 function toggleFav(k){k=resolve(k);if(favs.has(k))favs.delete(k);else favs.add(k);SS('h100.favs',[...favs]);refreshPreferences()}
 function lineOf(r){return [listingTitle(r),parkingText(r),scoreLabel(r),`${r.dong} · ${r.kindLabel}`,
@@ -323,7 +295,7 @@ function copy(text,msg){navigator.clipboard?.writeText(text).then(()=>toast(msg)
 const baseUrl=()=>location.pathname+location.search;
 const historyInfo=()=>history.state?.homeCollection;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
-function context(){return {keys:navList.map(r=>r.k),scroll:listScroll,returnKey,tab,filters:{...st}}}
+function context(){return {keys:navList.map(r=>r.k),scroll:listScroll,returnKey,filters:{...st}}}
 function writeHistory(layer,method='replaceState',mapView){
   history[method]({...history.state,homeCollection:{layer,key:cur?.k,photo:idx,context:context(),mapView}},'',layer==='list'?baseUrl():baseUrl()+'#'+encodeURIComponent(cur.k));
 }
@@ -382,8 +354,10 @@ function open(r,options={}){
   const entering=!cur;
   if(entering){
     const c=options.context;
-    if(c?.filters){Object.assign(st,c.filters);delete st.nw;delete st.gone;if(c.filters.uiRevision!=='hearts-v1'||!SORTS.includes(st.sort))st.sort='score';st.uiRevision='hearts-v1';const scope=c.filters.collection||c.tab;tab=SCOPES.includes(scope)?scope:'best';syncUI();render()}
-    navList=c?.keys?c.keys.map(k=>ALL().find(x=>x.k===k)).filter(Boolean):list.slice();
+    if(c?.filters){restoreFilters(c.filters);syncUI();render()}
+    // Previous versions saved a truncated list in the map return entry.
+    navList=c?.filters?.uiRevision===DEFAULT_STATE.uiRevision&&Array.isArray(c.keys)
+      ?c.keys.map(k=>ALL().find(x=>x.k===k)).filter(Boolean):list.slice();
     if(!navList.some(x=>x.k===r.k))navList.unshift(r);
     listScroll=c?.scroll??window.scrollY;
     returnKey=c?.returnKey||r.k;
@@ -411,7 +385,7 @@ function hideDetail(){
   if(bodyStyles){Object.assign(document.body.style,bodyStyles);bodyStyles=null}
   window.scrollTo({top:listScroll,behavior:'instant'});
   const fallback=[...document.querySelectorAll('.card')].find(el=>el.dataset.k===returnKey)?.querySelector('.card-open');
-  const target=returnFocus?.isConnected&&returnFocus!==document.body?returnFocus:(fallback||$('#grid .card-open')||$('#collection'));
+  const target=returnFocus?.isConnected&&returnFocus!==document.body?returnFocus:(fallback||$('#grid .card-open')||$('#ftog'));
   target?.focus({preventScroll:true});
 }
 function close(){
@@ -566,39 +540,29 @@ document.addEventListener('keydown',e=>{
   if(lightbox){if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(e.key==='ArrowLeft'?-1:1)}return}
   if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!e.altKey){e.preventDefault();go(e.key==='ArrowLeft'?-1:1)}
 });
-function selectScope(value){
-  const next=SCOPES.includes(value)?value:'best';
-  tab=next;syncUI();render();
-}
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{selectScope(b.dataset.tab);window.scrollTo(0,0)});
-$('#collection').onchange=e=>selectScope(e.target.value);
 ['zone','dong','type','src','sort'].forEach(k=>$('#'+k).onchange=e=>{st[k]=e.target.value;render()});
 $('#rent').oninput=e=>{st.rent=+e.target.value;$('#rentv').textContent=st.rent+'만';render()};
 $('#py').oninput=e=>{st.py=+e.target.value;$('#pyv').textContent=st.py+'평';render()};
-switches.forEach(k=>$('#'+k).onclick=()=>{st[k]=!st[k];syncUI();render()});
+switches.forEach(k=>$('#'+k).onclick=()=>{st[k]=!st[k];syncUI();render();if(['p2','b2','space'].includes(k))window.scrollTo(0,0)});
 $('#favonly').onclick=()=>{st.fav=!st.fav;syncUI();render()};
 $('#eyef').onclick=()=>{st.eye=st.eye===''?'unseen':(st.eye==='unseen'?'seen':'');syncUI();render()};
 let qt; $('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value;render()},150)};
-$('#reset').onclick=()=>{Object.assign(st,DEFAULT_STATE);delete st.nw;delete st.gone;tab='best';syncUI();render()};
+$('#reset').onclick=()=>{Object.assign(st,DEFAULT_STATE);syncUI();render()};
 $('#copyfav').onclick=()=>{const rs=[...D.top,...D.rest].filter(r=>favs.has(r.k)); if(!rs.length)return toast('선택한 매물이 없습니다'); copy(`이사 매물 선택 ${rs.length}건\n\n`+rs.map(lineOf).join('\n\n'),`${rs.length}건을 복사했습니다`)};
 $('#copyall').onclick=()=>copy(`이사 매물 ${list.length}건\n\n`+list.map(lineOf).join('\n\n'),`${list.length}건을 복사했습니다`);
 
 function updateFilterToggle(){
   const count=['zone','dong','q','type','src','fav','eye',...switches.filter(k=>!['p2','b2','space'].includes(k))].filter(k=>!!st[k]).length+(st.rent!==600?1:0)+(st.py!==15?1:0)+(st.sort!=='score'?1:0);
-  const button=$('#ftog');button.textContent=`검색·필터${count?' · '+count:''}`;button.setAttribute('aria-expanded',String($('#filters').classList.contains('open')));button.setAttribute('aria-controls','filters');
+  const button=$('#ftog');button.textContent=`검색·필터${count?' '+count:''}`;button.setAttribute('aria-expanded',String($('#filters').classList.contains('open')));button.setAttribute('aria-controls','filters');
 }
 $('.jump-grid').onclick=()=>$('#grid').focus();
 $('#ftog').onclick=()=>{$('#filters').classList.toggle('open');updateFilterToggle()};
-$('#subt').textContent=` · ${D.built.slice(5).replace('-','.')} 확인`;
 $('#clear').onclick=()=>$('#reset').click();
 $('#apply').onclick=()=>{$('#filters').classList.remove('open');updateFilterToggle();window.scrollTo(0,0);$('#ftog').focus({preventScroll:true})};
 $('#live-count').textContent=ALL().filter(r=>r.status!=='gone').length.toLocaleString('ko-KR');
 $('#new-count').textContent=NEWLIST().length.toLocaleString('ko-KR');
 $('#latest-check').textContent=D.built;
-$('#collection').querySelectorAll('option').forEach(option=>{if(SCOPES.includes(option.value)){const count=scopeList(option.value).length;option.disabled=!count;option.textContent=option.value==='best'?'베스트 20':`${scopeName[option.value]} · ${count}건`}});
 $('#footer-date').textContent=`${D.collected} 게시 확인 · ${[...new Set(ALL().map(r=>r.src))].join(' · ')} ${ALL().length}건. 게시 상태를 확인하지 못한 출처의 매물은 숨깁니다.`;
-$('#p10').hidden=!ALL().some(r=>r.pick10);
-if($('#p10').hidden)st.p10=false;
 fillDong(); syncUI(); render();
 // A direct listing link also gets an in-page collection entry behind it.
 const initialListing=hashListing();
@@ -611,7 +575,6 @@ if(initialListing){
     open(initialListing,{fromHistory:hasEntry,context:savedVisit.context,photo});
     if(savedVisit.mapView)restoreMapVisit(savedVisit.mapView);
   }else{
-    if(!list.includes(initialListing)){tab='all';syncUI();render()}
     open(initialListing);
   }
 }else if(location.hash){history.replaceState({...history.state,homeCollection:{layer:'list'}},'',baseUrl())}
