@@ -1,6 +1,6 @@
 window.initializeHomeViewer = function initializeHomeViewer(){
 const D=window.DATA, $=s=>document.querySelector(s);
-const SRCK={'네이버':'naver','직방':'zigbang','다방':'dabang','당근':'daangn'}, SRCN={'네이버':'네이버부동산','직방':'직방','다방':'다방','당근':'당근부동산'};
+const SRCK={'네이버':'naver','직방':'zigbang','다방':'dabang','당근':'daangn','럭셔리앤하우스':'luxe'}, SRCN={'네이버':'네이버부동산','직방':'직방','다방':'다방','당근':'당근부동산','럭셔리앤하우스':'럭셔리앤하우스'};
 let cur=null, idx=0, list=[], navList=[];
 let scoreRanks=new Map();
 let returnFocus=null, returnKey='', listScroll=0, bodyStyles=null, historyPending=false;
@@ -10,6 +10,7 @@ const R=window.RECO||{picks:[],criteria:[],excluded:[]}; const RM={}; R.picks.fo
 const V=window.VIEW30||{picks:[],criteria:[],excluded:[]}; const VM={}; V.picks.forEach((p,i)=>{p.i=i+1;p.k=resolve(p.k);VM[p.k]=p});
 const ALL=()=>[...D.top,...D.rest];
 function unitType(r) {
+  if(r.naverPhotos || r.luxePhotos)return r.type;
   const kind=[r.buildingType,r.usage,r.sub,r.type].filter(Boolean).join(' ');
   if(kind.includes('오피스텔'))return '오피스텔';
   if(kind.includes('다가구주택')||/다가구\s*주택/.test(r.desc))return '다가구주택';
@@ -22,7 +23,7 @@ for(const row of ALL()){
   row.kindLabel=unitType(row);
   const parking=window.ListingFacts.parking(row);
   row.p2=parking.kind==='known'&&parking.allocationCount>=2;
-  row.space=window.spacePicks?.[row.k];
+  row.space=window.spacePicks?.[row.k]||row.space;
   if(!row.space){
     const feature=(row.desc||'').split(/[\n|]/).find(t=>t.length<96&&!/불가|아님|없|미포함|아니|제외|찾으|전문|공용/.test(t)&&/전용\s*(?:루프탑|정원|옥상|테라스)|단독\s*(?:루프탑|옥상|테라스)|중정이 있는|복층\s*(?:구조|계단|거실)|노출\s*콘크리트|아치형\s*(?:창|문)|건축가\s*설계/.test(t));
     if(feature)row.space={label:feature.match(/루프탑|정원|옥상|테라스|중정|복층|노출\s*콘크리트|아치형\s*(?:창|문)|건축가\s*설계/)[0]+' 언급',note:feature.trim(),photo:0};
@@ -42,7 +43,7 @@ const scoreLabel=r=>{const score=scoreFor(r),name=preferenceProfile.matchedCount
 const SCORE_HELP='세대 주차, 전용면적, 화장실, 주택 유형과 독립성, 전망, 촬영에 참고할 구조, 방음 시설, 법인계약 표기를 반영한 조건 점수에 이 브라우저에서 하트를 누른 매물과의 유사도 가산점을 최대 30점 더합니다. 합계는 100점을 넘지 않으며, 확인된 하트가 5건 미만이면 가산 강도를 낮춥니다. 기존 추천 순위는 점수 동점일 때만 참고합니다. 기본 점수가 없으면 점수를 만들지 않습니다.';
 rebuildScores();
 function setSeen(k,v){ if(v)seen.add(k); else seen.delete(k); SS('h100.seen',[...seen]); const c=document.querySelector(`.card[data-k="${k}"]`); if(c){c.classList.toggle('seen',v); const e=c.querySelector('.eye'); if(e){e.classList.toggle('on',v); e.textContent=v?'봤음':'안 봄'}} updCount(); }
-const DEFAULT_STATE={uiRevision:'priority-v1',q:'',zone:'',dong:'',type:'',src:'',rent:600,py:15,corp:false,imm:false,whole:false,recent:false,b2:false,p2:false,space:false,solo:false,size20:false,outlook:false,studio:false,sound:false,fav:false,eye:'',sort:'score'};
+const DEFAULT_STATE={uiRevision:'priority-v1',q:'',zone:'',dong:'',type:'',src:'',rent:600,py:15,corp:false,imm:false,whole:false,recent:false,picked:false,b2:false,p2:false,space:false,solo:false,size20:false,outlook:false,studio:false,sound:false,fav:false,eye:'',sort:'score'};
 const SORTS=['score','rent','rentd','py','ppy','dh','ds','dep','confirm','nph','p2','prom'];
 const st={...DEFAULT_STATE};
 function restoreFilters(saved){
@@ -54,9 +55,13 @@ function restoreFilters(saved){
 restoreFilters(LS('h100.st'));
 const params=new URLSearchParams(location.search);
 const matchView=params.get('match')==='1';
-const sharedView=params.get('space')==='1'||matchView;
-if(sharedView)Object.assign(st,DEFAULT_STATE,{space:!matchView,p2:matchView,b2:matchView});
-const switches=['corp','imm','whole','recent','b2','p2','space','solo','size20','outlook','studio','sound'];
+const picksView=params.get('picked')==='1';
+const sharedView=params.get('space')==='1'||matchView||picksView;
+const rentMax=Math.max(600,...ALL().map(r=>Math.ceil((Number(r.rent)||0)/10)*10));
+$('#rent').max=rentMax;
+st.rent=Math.min(rentMax,st.rent);
+if(sharedView)Object.assign(st,DEFAULT_STATE,{space:params.get('space')==='1',p2:matchView,b2:matchView,picked:picksView,rent:picksView?rentMax:DEFAULT_STATE.rent});
+const switches=['corp','imm','whole','recent','picked','b2','p2','space','solo','size20','outlook','studio','sound'];
 
 const won=v=>v==null?'-':(v>=10000?(v/10000).toFixed(v%10000?1:0)+'억':Math.round(v).toLocaleString('ko-KR')+'만');
 const pyf=r=>r.py?`${r.py.toFixed(r.py%1?1:0)}평`:'-';
@@ -131,12 +136,13 @@ function syncUI(){
 function filter(){
   const src=ALL(); const q=st.q.trim().toLowerCase();
   const out=src.filter(r=>{
+    if(st.picked&&!r.handpicked)return false;
     if(st.zone&&r.zone!==st.zone)return false; if(st.dong&&r.dong!==st.dong)return false; if(st.type&&r.kindLabel!==st.type)return false; if(st.src&&r.src!==st.src)return false;
     if(r.rent!=null&&r.rent>st.rent)return false; if(r.py!=null&&r.py<st.py)return false;
     if(st.corp&&r.cv==='check')return false; if(st.imm&&!r.imm)return false; if(st.whole&&!r.whole)return false; if(st.recent&&!r.isNew)return false; if(st.b2&&!(r.baths>=2))return false; if(st.p2&&!r.p2)return false; if(st.eye==='unseen'&&seen.has(r.k))return false; if(st.eye==='seen'&&!seen.has(r.k))return false; if(st.fav&&!favs.has(r.k))return false;
     if(st.space&&!r.space || st.solo&&!r.whole&&!r.fit?.floor || st.outlook&&!r.fit?.view ||
        st.studio&&!(r.space||r.fit?.studio||r.fit?.shoot) || st.sound&&!r.fit?.sound || st.size20&&!((r.excl||(r.whole&&r.gross))>=66.1157))return false;
-    if(q){const h=`${r.dong} ${r.addr} ${r.desc} ${r.realtor} ${r.type} ${r.sub} ${r.tags} ${r.rank} ${r.kindLabel} ${r.space?.label||""} ${r.space?.note||""}`.toLowerCase(); if(!h.includes(q))return false}
+    if(q){const h=`${r.id} ${r.dong} ${r.addr} ${r.desc} ${r.realtor} ${r.type} ${r.sub} ${r.tags} ${r.rank} ${r.kindLabel} ${r.space?.label||""} ${r.space?.note||""}`.toLowerCase(); if(!h.includes(q))return false}
     return true;
   });
   const n=v=>v==null?1e18:v;
@@ -188,7 +194,7 @@ function profileFacts(r){
   const f=r.fit||{};
   const rows=[
     ['독립성',r.whole?(r.k==='daangn_5417579'?'독채 통임대 · 옆 건물과 가까움':'건물 전체 임대 명시'):f.floor?'한 층 단독 사용 명시':`${r.hh?'건물 '+r.hh+'세대 · ':''}층당 세대 수 미확인`],
-    ['전망',f.view?'매물 설명에 전망 언급':'미확인'],
+    ['전망',f.view?'사진 또는 설명에서 전망 확인':'미확인'],
     ['음악·방음',f.sound?'방음 시설 언급 · 허용 음량 확인 필요':'방음 성능과 허용 음량 미확인'],
     ['촬영',f.shoot?'촬영 가능 명시 · 장비와 이용 범위 확인':'임대인 촬영 허용 여부 미확인'],
     ['법인계약',r.corp.replace(/^(✅ )?법인계약 ?/,'')]
@@ -434,22 +440,23 @@ function drawDetail(){
       ${VM[r.k]?`<div class="rbox" style="border-color:rgba(31,143,106,.5);background:rgba(31,143,106,.12)"><div class="rt">🏞 조망 추천 ${VM[r.k].i}위 — ${esc(VM[r.k].title)}</div><div class="tagsrow" style="margin:0 0 6px">${VM[r.k].vt.map(t=>`<span class="tg g">${esc(t)}</span>`).join('')}</div><ul>${VM[r.k].why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>${VM[r.k].caution?`<div class="cau">⚠️ ${esc(VM[r.k].caution)}</div>`:''}</div>`:''}
       ${RM[r.k]?`<div class="rbox"><div class="rt">⭐ BK 추천 ${RM[r.k].i} · ${TIERN[RM[r.k].tier]} — ${esc(RM[r.k].title)}</div><ul>${RM[r.k].why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>${RM[r.k].caution?`<div class="cau">⚠️ ${esc(RM[r.k].caution)}</div>`:''}</div>`:''}
       <h3 style="margin-top:0">위치</h3>
-      <div class="addrbox">📍 ${r.loc==='exact'?esc(r.addr):`${esc(r.addr)} <span class="est">· ${r.loc==='approx'?'다방 추정 지번 ':'추정 지번 '}${esc(r.addrEst||'미확인')}</span>`}${r.roadEst?`<br><span style="color:var(--txt2)">도로명(추정) ${esc(r.roadEst)}</span>`:''}${r.elev!=null?`<br><span style="color:var(--txt2)">해발 ${r.elev}m · 주변 300m 대비 ${r.prom>0?'+':''}${r.prom}m${r.open&&r.open.length?` · 트인 방향 ${r.open.join('·')}`:''}</span>`:''}</div>
+      <div class="addrbox">📍 ${r.loc==='exact'||!r.lat||!r.lon?esc(r.addr):`${esc(r.addr)} <span class="est">· ${r.loc==='approx'?'다방 추정 지번 ':'추정 지번 '}${esc(r.addrEst||'미확인')}</span>`}${r.roadEst?`<br><span style="color:var(--txt2)">도로명(추정) ${esc(r.roadEst)}</span>`:''}${r.elev!=null?`<br><span style="color:var(--txt2)">해발 ${r.elev}m · 주변 300m 대비 ${r.prom>0?'+':''}${r.prom}m${r.open&&r.open.length?` · 트인 방향 ${r.open.join('·')}`:''}</span>`:''}</div>
       <div class="map-bar">
         <a class="btn mapapp naver-primary" href="${naverWeb(r)}" target="_blank" rel="noopener noreferrer" aria-label="네이버지도 새 탭에서 열기">네이버지도 ↗</a>
         ${isMobile&&r.lat&&r.lon?`<a class="mapapp naver-native" href="${naverLink(r)}" aria-label="네이버지도 앱에서 열기">앱에서 열기</a>`:''}
-        <a class="mapapp" href="${kakaoWeb(r)}" target="_blank" rel="noopener noreferrer">카카오맵</a>
-        <a href="${googleLink(r)}" target="_blank" rel="noopener">구글맵</a>
+        ${r.lat&&r.lon?`<a class="mapapp" href="${kakaoWeb(r)}" target="_blank" rel="noopener noreferrer">카카오맵</a>
+        <a href="${googleLink(r)}" target="_blank" rel="noopener">구글맵</a>`:''}
       </div>
       <div class="dmap" id="dmap" aria-label="주변 지도"></div>
-      <p class="map-caption">OpenStreetMap · 두 손가락이나 + / − 버튼으로 확대·축소${r.loc==='approx'?' · 반경 100m 추정 위치':''}</p>
+      <p class="map-caption">${r.lat&&r.lon?`OpenStreetMap · 두 손가락이나 + / − 버튼으로 확대·축소${r.loc==='approx'?' · 반경 100m 추정 위치':''}`:'상세 위치 비공개 · 네이버지도에서 동네를 볼 수 있습니다.'}</p>
       <dl class="kv">${kv}</dl>
       <div class="corpbox ${r.cv==='check'?'check':'high'}">${esc(r.corp)}<span>${esc(r.corpHint||'설명문에 법인 관련 언급 없음')} · 문의할 내용 · 법인 명의 계약, 전입, 상업 촬영 가능 여부, 방음과 허용 시간</span></div>
       <div class="acts"><a class="btn pri" href="${r.url}" target="_blank" rel="noopener">${SRCN[r.src]} 원문 보기 ↗</a><a class="btn mapapp" href="${naverWeb(r)}" target="_blank" rel="noopener noreferrer">네이버지도 ↗</a>
+        ${/^\d+$/.test(r.companionNaver)?`<a class="btn" href="https://fin.land.naver.com/articles/${r.companionNaver}" target="_blank" rel="noopener noreferrer">주차 비교 공고 ↗</a>`:''}
         <button class="btn" id="dfav">${favs.has(r.k)?'♥ 선택됨':'♡ 선택'}</button><button class="btn" id="deye">봤음 (해제하려면 클릭)</button><button class="btn" id="dcopy">요약 복사</button></div>
       <h3>연락처</h3><div>${r.tels.length?r.tels.map(t=>`<a class="tel" href="tel:${t.replace(/[^\d+]/g,'')}">📞 ${esc(t)}</a>`).join(''):'<span style="color:var(--txt3)">원문에서 확인</span>'}</div>
       <h3>내 메모</h3><textarea class="memo" id="memo" aria-label="내 메모" placeholder="통화 결과·느낀 점 (이 브라우저에만 저장)">${esc(memos[r.k]||'')}</textarea>
-    </div><div class="col"><h3 style="margin-top:0">${r.src==='당근'?'매물 설명 요약':'매물 설명 (원문)'}</h3><div class="desc">${esc(r.desc||'설명 없음')}</div></div></div></div>
+    </div><div class="col"><h3 style="margin-top:0">${r.handpicked||r.src==='당근'?'매물 설명 요약':'매물 설명 (원문)'}</h3><div class="desc">${esc(r.desc||'설명 없음')}</div></div></div></div>
     <div class="detail-footer" aria-label="매물 이동"><button type="button" id="prev" class="btn" ${pos<=0?'disabled':''}>이전 매물</button><div class="detail-position" role="status" aria-live="polite"><strong>${pos+1} / ${navList.length}</strong><span>현재 목록</span></div><button type="button" id="next" class="btn pri" ${pos>=navList.length-1?'disabled':''}>다음 매물</button></div>`;
   $('#close').onclick=close;$('#backlist').onclick=close;
   $('#prev').onclick=()=>nextListing(-1,'prev');$('#next').onclick=()=>nextListing(1,'next');
@@ -462,6 +469,7 @@ function drawDetail(){
   const shot=$('#dlg [data-shot]');
   if(shot)shot.onclick=()=>{idx=Number(shot.dataset.shot);showIdx();$('#detail-scroll').scrollTop=0};
   if(idx&&$('#thumbs'))$('#thumbs').scrollLeft=$('#thumbs').children[idx].offsetLeft-80;
+  if(r.nph===1)for(const selector of ['#al','#ar','#thumbs'])$(selector).style.display='none';
   if(r.nph){ $('#al').onclick=()=>go(-1); $('#ar').onclick=()=>go(1); $('#mainimg').onclick=()=>openLb();
     $('#mainimg').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openLb()}};
     $('#thumbs').querySelectorAll('img').forEach(t=>{t.onclick=()=>{idx=+t.dataset.i;showIdx()};t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t.click()}}});
@@ -492,6 +500,7 @@ let lightboxFocus=null;
 function openLb(fromHistory=false){
   if(!cur?.nph)return;
   const entering=!$('#lb').classList.contains('on');
+  for(const btn of [$('#lbl'),$('#lbr')])btn.style.display=cur.nph===1?'none':'';
   if(entering)lightboxFocus=document.activeElement;
   $('#lb').classList.add('on');$('#lb').setAttribute('aria-hidden','false');
   $('#lbimg').src=img(cur,idx+1,0);$('#lbimg').alt=`${cur.dong} 매물 사진 ${idx+1}`;
@@ -543,7 +552,12 @@ document.addEventListener('keydown',e=>{
 ['zone','dong','type','src','sort'].forEach(k=>$('#'+k).onchange=e=>{st[k]=e.target.value;render()});
 $('#rent').oninput=e=>{st.rent=+e.target.value;$('#rentv').textContent=st.rent+'만';render()};
 $('#py').oninput=e=>{st.py=+e.target.value;$('#pyv').textContent=st.py+'평';render()};
-switches.forEach(k=>$('#'+k).onclick=()=>{st[k]=!st[k];syncUI();render();if(['p2','b2','space'].includes(k))window.scrollTo(0,0)});
+switches.forEach(k=>$('#'+k).onclick=()=>{
+  st[k]=!st[k];
+  if(k==='picked'&&st.picked&&st.rent===DEFAULT_STATE.rent)st.rent=rentMax;
+  else if(k==='picked'&&!st.picked&&st.rent===rentMax)st.rent=DEFAULT_STATE.rent;
+  syncUI();render();if(['p2','b2','space'].includes(k))window.scrollTo(0,0);
+});
 $('#favonly').onclick=()=>{st.fav=!st.fav;syncUI();render()};
 $('#eyef').onclick=()=>{st.eye=st.eye===''?'unseen':(st.eye==='unseen'?'seen':'');syncUI();render()};
 let qt; $('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value;render()},150)};

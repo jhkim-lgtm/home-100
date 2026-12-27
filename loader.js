@@ -44,6 +44,17 @@
         if (row.k!=='daangn_'+row.id || !Array.isArray(row.photoUrls) || row.nph!==row.photoUrls.length ||
             row.photoUrls.some(url=>!/^https:\/\/img\.kr\.gcp-karroter\.net\/realty\/article\/\d+\/[\w.-]+\?[a-zA-Z0-9_.=&-]+$/.test(url))) throw new Error('Invalid gallery');
       }
+      if (row.naverPhotos || row.luxePhotos) {
+        const naver = !!row.naverPhotos;
+        const photos = naver ? row.naverPhotos : row.luxePhotos;
+        const safe = naver
+          ? url => /^https:\/\/landthumb-phinf\.pstatic\.net\/[\w/-]+\/\d+_[\w-]+\.jpg$/.test(url) && url.includes('/' + row.id + '_')
+          : url => /^https:\/\/image\.realvalue\.kr\/property-images\/property\/\d{4}\/\d\d\/\d\d\/[\w-]+\/[\w-]+\.jpg$/.test(url);
+        if (row.photoUrls || (row.naverPhotos && row.luxePhotos) || !/^\d+$/.test(row.id) ||
+            row.k !== (naver ? 'naver_' : 'luxe_') + row.id || !Array.isArray(photos) ||
+            !photos.length || row.nph !== photos.length || !photos.every(safe)) throw new Error('Invalid listing photos');
+        row.photoUrls = photos;
+      }
       if (row.map) {
         if (!/^maps\/[a-zA-Z0-9_-]+\.jpg$/.test(row.map)) throw new Error('Invalid map path');
         row.map = base + row.map;
@@ -74,8 +85,9 @@
       const known = new Set();
       const allowed = row => {
         const source = row.k.split('_')[0];
-        const stamp = data.verifiedSources?.[source];
-        if (!stamp || data.unavailableSources?.includes(source) || row.status !== 'live' ||
+        const individual = source==='naver' && !!row.naverPhotos;
+        const stamp = individual ? data.verifiedListings?.[row.k] : data.verifiedSources?.[source];
+        if (!stamp || (!individual && data.unavailableSources?.includes(source)) || row.status !== 'live' ||
             row.goneAt || row.lastSeen !== stamp.slice(0,10) || known.has(row.k)) return false;
         const age = Date.now()-Date.parse(stamp.replace(' ', 'T') + '+09:00');
         if (!Number.isFinite(age) || age > 36*3600000) return false;

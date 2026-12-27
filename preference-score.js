@@ -97,7 +97,7 @@
     }
     numeric('dep', '보증금', 'money', 1000);
     numeric('rent', '월세', 'money', 30);
-    numeric('py', '전용', '평', 5);
+    numeric('py', '면적', '평', 5);
 
     function minimum(label, getter) {
       const support = liked.filter(row => { const value = getter(row); return value !== null && value >= 2; }).length;
