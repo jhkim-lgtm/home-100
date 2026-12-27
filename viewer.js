@@ -121,13 +121,9 @@ const NAME=r=>encodeURIComponent(addrFor(r)+(r.loc==='approx'?' (추정 위치)'
 const naverWeb=r=>`https://map.naver.com/p/search/${encodeURIComponent(addrFor(r).replace(/\s*\([^)]*\)\s*$/,''))}`;
 const kakaoWeb=r=>`https://map.kakao.com/link/map/${NAME(r)},${r.lat},${r.lon}`;
 const naverApp=r=>`nmap://place?lat=${r.lat}&lng=${r.lon}&name=${NAME(r)}&appname=${encodeURIComponent(location.origin)}`;
-const kakaoApp=r=>`kakaomap://look?p=${r.lat},${r.lon}`;
 const naverLink=r=>isAndroid?`intent://place?lat=${r.lat}&lng=${r.lon}&name=${NAME(r)}&appname=${encodeURIComponent(location.origin)}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(naverWeb(r))};end`:(isIOS?naverApp(r):naverWeb(r));
-const kakaoLink=r=>isAndroid?`intent://look?p=${r.lat},${r.lon}#Intent;scheme=kakaomap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=net.daum.android.map;S.browser_fallback_url=${encodeURIComponent(kakaoWeb(r))};end`:(isIOS?kakaoApp(r):kakaoWeb(r));
 const googleLink=r=>`https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lon}`;
 
-// iOS: 앱 스킴을 열고 1.5초 안에 화면이 안 바뀌면(앱 없음) 웹 지도로 대체
-function appOpen(e){ const a=e.currentTarget; if(!isIOS||!a.dataset.fb)return; e.preventDefault(); const t=Date.now(); location.href=a.href; setTimeout(()=>{ if(!document.hidden&&Date.now()-t<2500) location.href=a.dataset.fb },1500); }
 const corpTag=r=>`<span class="tg ${r.cv!=='check'?'g':''}">${esc(r.corp.replace(/^✅ /,''))}</span>`;
 function fillDong(){
   const all=[...D.top,...D.rest]; const m={}; all.forEach(r=>{m[r.dong]=(m[r.dong]||0)+1});
@@ -328,8 +324,53 @@ const baseUrl=()=>location.pathname+location.search;
 const historyInfo=()=>history.state?.homeCollection;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 function context(){return {keys:navList.map(r=>r.k),scroll:listScroll,returnKey,tab,filters:{...st}}}
-function writeHistory(layer,method='replaceState'){
-  history[method]({...history.state,homeCollection:{layer,key:cur?.k,photo:idx,context:context()}},'',layer==='list'?baseUrl():baseUrl()+'#'+encodeURIComponent(cur.k));
+function writeHistory(layer,method='replaceState',mapView){
+  history[method]({...history.state,homeCollection:{layer,key:cur?.k,photo:idx,context:context(),mapView}},'',layer==='list'?baseUrl():baseUrl()+'#'+encodeURIComponent(cur.k));
+}
+// A map click saves a return point. Only the clicked link can launch a map.
+// Restoring a tab must never replay the app scheme, even when the launch was cancelled.
+const mapVisitKey='h100.mapVisit.v1';
+function forgetMapVisit(){
+  try{sessionStorage.removeItem(mapVisitKey)}catch{}
+}
+function rememberMapVisit(){
+  if(!cur)return;
+  const scroller=$('#detail-scroll'), map=$('#dmap');
+  const center=LMAP?.getCenter();
+  const view={
+    top:scroller.scrollTop,
+    zoom:LMAP?.getZoom(),center:center?[center.lat,center.lng]:null,
+    expanded:!!$('#dlg .score-summary')?.open
+  };
+  // Store the offset relative to the scroller, including after font/viewport changes.
+  view.mapOffset=map.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
+  writeHistory('detail','replaceState',view);
+  try{sessionStorage.setItem(mapVisitKey,JSON.stringify({url:location.href,state:historyInfo()}))}catch{}
+}
+function previousVisit(row){
+  const state=historyInfo();
+  if(state?.key===row.k&&state.layer==='detail')return state;
+  const type=performance.getEntriesByType('navigation')[0]?.type;
+  if(type==='reload'||type==='back_forward'){
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(mapVisitKey));
+      if(saved?.url===location.href&&saved.state?.key===row.k&&saved.state.layer==='detail')return saved.state;
+    }catch{}
+  }
+  return null;
+}
+function restoreMapVisit(view){
+  const scroller=$('#detail-scroll'), map=$('#dmap');
+  if(view.expanded&&$('#dlg .score-summary'))$('#dlg .score-summary').open=true;
+  if(LMAP&&view.center&&Number.isFinite(view.zoom))LMAP.setView(view.center,view.zoom,{animate:false});
+  const align=()=>{
+    if(!scroller.isConnected)return;
+    const diff=map.getBoundingClientRect().top-scroller.getBoundingClientRect().top-view.mapOffset;
+    scroller.scrollTop=map.hidden?view.top:scroller.scrollTop+diff;
+  };
+  align();
+  const applied=scroller.scrollTop;
+  document.fonts?.ready.then(()=>{if(Math.abs(scroller.scrollTop-applied)<2)align()});
 }
 function hashListing(){
   try{return ALL().find(r=>r.k===resolve(decodeURIComponent(location.hash.slice(1))))||null}catch(e){return null}
@@ -363,6 +404,7 @@ function open(r,options={}){
 }
 function hideDetail(){
   if(!cur)return;
+  forgetMapVisit();
   closeLbVisual(false);clearMap();
   $('#ov').classList.remove('on');$('#ov').setAttribute('aria-hidden','true');
   setBackgroundInert(false);cur=null;
@@ -386,9 +428,14 @@ function syncHistory(){
   historyPending=false;
   const r=hashListing(),state=historyInfo();
   if(!r){hideDetail();if(location.hash)history.replaceState({...history.state,homeCollection:{layer:'list'}},'',baseUrl());return}
-  if(!cur||cur.k!==r.k)open(r,{fromHistory:true,context:state?.context});
+  const entering=!cur||cur.k!==r.k;
+  if(entering)open(r,{fromHistory:true,context:state?.context,photo:state?.photo});
   if(state?.layer==='photo'&&state.key===r.k){idx=Math.max(0,Math.min(state.photo||0,(cur.nph||1)-1));if(cur.nph){showIdx();openLb(true)}}
-  else{closeLbVisual();writeHistory('detail')}
+  else{
+    closeLbVisual();
+    if(entering&&state?.key===r.k&&state.mapView)restoreMapVisit(state.mapView);
+    if(state?.key!==r.k||state?.layer!=='detail')writeHistory('detail');
+  }
 }
 window.addEventListener('popstate',syncHistory);
 window.addEventListener('hashchange',()=>{if(hashListing()?.k!==cur?.k)syncHistory()});
@@ -415,15 +462,16 @@ function drawDetail(){
       <h3 style="margin-top:0">위치</h3>
       <div class="addrbox">📍 ${r.loc==='exact'?esc(r.addr):`${esc(r.addr)} <span class="est">· ${r.loc==='approx'?'다방 추정 지번 ':'추정 지번 '}${esc(r.addrEst||'미확인')}</span>`}${r.roadEst?`<br><span style="color:var(--txt2)">도로명(추정) ${esc(r.roadEst)}</span>`:''}${r.elev!=null?`<br><span style="color:var(--txt2)">해발 ${r.elev}m · 주변 300m 대비 ${r.prom>0?'+':''}${r.prom}m${r.open&&r.open.length?` · 트인 방향 ${r.open.join('·')}`:''}</span>`:''}</div>
       <div class="map-bar">
-        <a class="btn mapapp naver-primary" href="${naverLink(r)}" data-fb="${naverWeb(r)}" ${isMobile?'':'target="_blank" rel="noopener"'}>네이버지도에서 열기 ↗</a>
-        <a class="mapapp" href="${kakaoLink(r)}" data-fb="${kakaoWeb(r)}" ${isMobile?'':'target="_blank" rel="noopener"'}>카카오맵</a>
+        <a class="btn mapapp naver-primary" href="${naverWeb(r)}" target="_blank" rel="noopener noreferrer" aria-label="네이버지도 새 탭에서 열기">네이버지도 ↗</a>
+        ${isMobile&&r.lat&&r.lon?`<a class="mapapp naver-native" href="${naverLink(r)}" aria-label="네이버지도 앱에서 열기">앱에서 열기</a>`:''}
+        <a class="mapapp" href="${kakaoWeb(r)}" target="_blank" rel="noopener noreferrer">카카오맵</a>
         <a href="${googleLink(r)}" target="_blank" rel="noopener">구글맵</a>
       </div>
       <div class="dmap" id="dmap" aria-label="주변 지도"></div>
       <p class="map-caption">OpenStreetMap · 두 손가락이나 + / − 버튼으로 확대·축소${r.loc==='approx'?' · 반경 100m 추정 위치':''}</p>
       <dl class="kv">${kv}</dl>
       <div class="corpbox ${r.cv==='check'?'check':'high'}">${esc(r.corp)}<span>${esc(r.corpHint||'설명문에 법인 관련 언급 없음')} · 문의할 내용 · 법인 명의 계약, 전입, 상업 촬영 가능 여부, 방음과 허용 시간</span></div>
-      <div class="acts"><a class="btn pri" href="${r.url}" target="_blank" rel="noopener">${SRCN[r.src]} 원문 보기 ↗</a><a class="btn mapapp" href="${naverLink(r)}" data-fb="${naverWeb(r)}" ${isMobile?'':'target="_blank" rel="noopener"'}>네이버지도</a>
+      <div class="acts"><a class="btn pri" href="${r.url}" target="_blank" rel="noopener">${SRCN[r.src]} 원문 보기 ↗</a><a class="btn mapapp" href="${naverWeb(r)}" target="_blank" rel="noopener noreferrer">네이버지도 ↗</a>
         <button class="btn" id="dfav">${favs.has(r.k)?'♥ 선택됨':'♡ 선택'}</button><button class="btn" id="deye">봤음 (해제하려면 클릭)</button><button class="btn" id="dcopy">요약 복사</button></div>
       <h3>연락처</h3><div>${r.tels.length?r.tels.map(t=>`<a class="tel" href="tel:${t.replace(/[^\d+]/g,'')}">📞 ${esc(t)}</a>`).join(''):'<span style="color:var(--txt3)">원문에서 확인</span>'}</div>
       <h3>내 메모</h3><textarea class="memo" id="memo" aria-label="내 메모" placeholder="통화 결과·느낀 점 (이 브라우저에만 저장)">${esc(memos[r.k]||'')}</textarea>
@@ -435,7 +483,7 @@ function drawDetail(){
   $('#deye').onclick=()=>{setSeen(r.k,!seen.has(r.k));$('#deye').textContent=seen.has(r.k)?'봤음 (해제하려면 클릭)':'안 봄 (봤음으로 표시)'};
   $('#dcopy').onclick=()=>copy(lineOf(r),'매물 요약을 복사했습니다');
   $('#memo').oninput=e=>{memos[r.k]=e.target.value; if(!memos[r.k])delete memos[r.k]; SS('h100.memos',memos)};
-  document.querySelectorAll('#dlg .mapapp').forEach(a=>a.onclick=appOpen);
+  document.querySelectorAll('#dlg .map-bar a,#dlg .acts .mapapp').forEach(a=>a.addEventListener('click',rememberMapVisit));
   initMap(r);
   const shot=$('#dlg [data-shot]');
   if(shot)shot.onclick=()=>{idx=Number(shot.dataset.shot);showIdx();$('#detail-scroll').scrollTop=0};
@@ -555,8 +603,16 @@ fillDong(); syncUI(); render();
 // A direct listing link also gets an in-page collection entry behind it.
 const initialListing=hashListing();
 if(initialListing){
-  if(!list.includes(initialListing)){tab='all';syncUI();render()}
-  history.replaceState({...history.state,homeCollection:{layer:'list'}},'',baseUrl());
-  open(initialListing);
+  const savedVisit=previousVisit(initialListing);
+  if(savedVisit){
+    const photo=Math.max(0,Math.min(savedVisit.photo||0,(initialListing.nph||1)-1));
+    previewIndex.set(initialListing.k,photo);
+    const hasEntry=historyInfo()?.layer==='detail'&&historyInfo().key===initialListing.k;
+    open(initialListing,{fromHistory:hasEntry,context:savedVisit.context,photo});
+    if(savedVisit.mapView)restoreMapVisit(savedVisit.mapView);
+  }else{
+    if(!list.includes(initialListing)){tab='all';syncUI();render()}
+    open(initialListing);
+  }
 }else if(location.hash){history.replaceState({...history.state,homeCollection:{layer:'list'}},'',baseUrl())}
 };
