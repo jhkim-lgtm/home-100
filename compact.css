@@ -165,3 +165,29 @@ body[data-loading=true] .summary-box { display:none; }
   .map-bar { gap:5px 9px; }
   .map-bar .naver-primary { padding-inline:8px; }
 }
+
+.listing-map { cursor:default; background:#102e45; border-top:1px solid #c0e8ff33; }
+.location-line { padding-inline:15px; display:flex; align-items:center; gap:12px; font-size:13px; font-weight:550; line-height:1.45; }
+.location-line span { display:flex; align-items:center; gap:5px; flex:1; color:#e3eff5; word-break:keep-all; padding-block:6px; }
+.location-line svg { flex:none; width:16px; height:16px; color:#96dbf0; }
+.location-line a { display:inline-flex; align-items:center; min-height:42px; color:#bce7ff; white-space:nowrap; }
+.location-line a:last-child { color:#a4f4d6; }
+.location-line a:hover, .location-line a:focus-visible { text-decoration:underline; text-underline-offset:3px; }
+.location-view { position:relative; height:208px; background:#163850; }
+.location-view:empty::before { content:'지도 불러오는 중'; position:absolute; inset:0; display:grid; place-items:center; color:#c8ddea; font-size:13px; }
+.location-view iframe { display:block; border:0; width:100%; height:100%; }
+@media(max-width:405px) {
+  .location-line { padding-inline:11px; gap:9px; font-size:12px; }
+  .location-line span { gap:4px; }
+}
+@media(max-width:384px) {
+  .fast #showing { font-size:11px; }
+}
+@media(min-width:355px) and (max-width:414px) {
+  .fast button, header .fast #ftog { padding-inline:6px; }
+}
+.location-view:focus-within { outline:3px solid #083b64; outline-offset:-4px; }
+.location-view iframe:focus { outline:3px solid #083b64; outline-offset:-4px; }
+.grid .ph .eye { border:1px solid #e3f5ff; background:#0b3b56; color:#fff; box-shadow:0 1px 3px #051522ad; }
+.grid .ph .eye.on { border-color:#0e2b40; background:#c1f3eb; color:#0a3341; }
+.filters select:is(#deposit,#mood,#zone,#src):has(option:checked:not([value=""])) { color:#b9f8ea; border-color:#80cdbe; background:#124551; }

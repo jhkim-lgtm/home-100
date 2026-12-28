@@ -41,8 +41,17 @@
     for (const row of [...data.top, ...data.rest]) {
       if (!/^[a-z]+_[a-zA-Z0-9_-]+$/.test(row.k)) throw new Error('Invalid listing key');
       if (row.photoUrls) {
-        if (row.k!=='daangn_'+row.id || !Array.isArray(row.photoUrls) || row.nph!==row.photoUrls.length ||
-            row.photoUrls.some(url=>!/^https:\/\/img\.kr\.gcp-karroter\.net\/realty\/article\/\d+\/[\w.-]+\?[a-zA-Z0-9_.=&-]+$/.test(url))) throw new Error('Invalid gallery');
+        const safePhoto = url => {
+          if (typeof url!=='string' || !/^[a-zA-Z0-9_-]+$/.test(row.id)) return false;
+          if (row.k==='daangn_'+row.id) return url.startsWith('https://img.kr.gcp-karroter.net/realty/article/'+row.id+'/') &&
+            /^https:\/\/img\.kr\.gcp-karroter\.net\/realty\/article\/\d+\/[\w.-]+\?[a-zA-Z0-9_.=&-]+$/.test(url);
+          if (row.k==='zigbang_'+row.id) return url.startsWith('https://ic.zigbang.com/ic/items/'+row.id+'/') &&
+            /^https:\/\/ic\.zigbang\.com\/ic\/items\/\d+\/\d+\.jpg\?w=1280&h=960&q=80&a=1$/.test(url);
+          if (row.k==='dabang_'+row.id) return /^https:\/\/d1774jszgerdmk\.cloudfront\.net\/1024\/[a-zA-Z0-9_-]+$/.test(url);
+          return false;
+        };
+        if (!Array.isArray(row.photoUrls) || !row.nph || row.nph!==row.photoUrls.length ||
+            !row.photoUrls.every(safePhoto)) throw new Error('Invalid gallery');
       }
       if (row.naverPhotos || row.luxePhotos) {
         const naver = !!row.naverPhotos;
@@ -85,7 +94,8 @@
       const known = new Set();
       const allowed = row => {
         const source = row.k.split('_')[0];
-        const individual = source==='naver' && !!row.naverPhotos;
+        const individual = (source==='naver' && !!row.naverPhotos) ||
+          ((source==='zigbang' || source==='dabang') && !!row.photoUrls);
         const stamp = individual ? data.verifiedListings?.[row.k] : data.verifiedSources?.[source];
         if (!stamp || (!individual && data.unavailableSources?.includes(source)) || row.status !== 'live' ||
             row.goneAt || row.lastSeen !== stamp.slice(0,10) || known.has(row.k)) return false;

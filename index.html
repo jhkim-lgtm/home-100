@@ -228,7 +228,7 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
 </style>
 <link rel="stylesheet" href="glass.css?v=20261228">
 <meta name="theme-color" content="#07182a">
-<link rel="stylesheet" href="compact.css?v=20261228-3">
+<link rel="stylesheet" href="compact.css?v=20261229-2">
 <link rel="stylesheet" href="home-map.css">
 </head>
 <body data-loading="true">
@@ -242,11 +242,17 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
     <button type="button" id="ftog" aria-expanded="false" aria-controls="filters">검색·필터</button>
   </nav>
   <div class="filters" id="filters">
-    <div class="search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" aria-label="동·주소·설명·중개사 검색" placeholder="동·주소·설명·중개사 검색" autocomplete="off"></div>
-    <div class="sel"><select id="zone" aria-label="권역"><option value="">권역 전체</option><option value="yongsan">용산·이태원·한남·약수·옥수</option><option value="seoulforest">서울숲·성수·자양</option></select></div>
+    <div class="search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" aria-label="동네·주소·설명·중개사·출처 검색" placeholder="동네·주소·설명·출처 검색" autocomplete="off"></div>
+    <div class="sel"><select id="zone" aria-label="권역"><option value="">권역 전체</option><option value="focus">한남·이태원·약수(신당)·옥수·성수</option><option value="yongsan">용산·이태원·한남·약수·옥수</option><option value="seoulforest">서울숲·성수·자양</option></select></div>
     <div class="sel"><select id="dong" aria-label="동네"><option value="">동 전체</option></select></div>
     <div class="sel"><select id="type" aria-label="주택 유형"><option value="">유형 전체</option></select></div>
     <div class="sel"><select id="src" aria-label="중개 플랫폼"><option value="">출처 전체</option><option value="네이버">네이버부동산</option><option value="직방">직방</option><option value="다방">다방</option><option value="당근">당근부동산</option><option value="럭셔리앤하우스">럭셔리앤하우스</option></select></div>
+    <div class="sel"><select id="deposit" aria-label="최대 보증금"><option value="">보증금 제한 없음</option></select></div>
+    <div class="sel"><select id="mood" aria-label="집 분위기">
+      <option value="">분위기 전체</option><option value="choice">추천 공간 모아보기</option>
+      <option value="modern">모던·깔끔</option><option value="remodel">리모델링</option>
+      <option value="garden">정원·마당·단독주택</option><option value="terrace">테라스·루프탑·발코니</option><option value="view">조망 좋은 집</option>
+    </select></div>
     <label class="range">월세 ≤ <input type="range" id="rent" aria-label="최대 월세" min="50" max="600" step="10" value="600"><b id="rentv">600만</b></label>
     <label class="range">평수 ≥ <input type="range" id="py" aria-label="최소 평수" min="0" max="80" step="1" value="15"><b id="pyv">15평</b></label>
     <button class="chip" id="corp">법인계약 가능 명시</button>
@@ -297,8 +303,8 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
 <script src="listing-facts.js?v=20261228"></script>
 <script src="preference-score.js?v=20261228-4"></script>
 <script src="home-map.js"></script>
-<script src="spaces.js"></script>
-<script src="viewer.js?v=20261228-4"></script>
-<script src="loader.js?v=20261228-4"></script>
+<script src="spaces.js?v=20261229-2"></script>
+<script src="viewer.js?v=20261229-2"></script>
+<script src="loader.js?v=20261229-2"></script>
 </body>
 </html>
