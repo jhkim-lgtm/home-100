@@ -228,7 +228,7 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
 </style>
 <link rel="stylesheet" href="glass.css?v=20261228">
 <meta name="theme-color" content="#07182a">
-<link rel="stylesheet" href="compact.css?v=20261229-2">
+<link rel="stylesheet" href="compact.css?v=20261229-3">
 <link rel="stylesheet" href="home-map.css">
 </head>
 <body data-loading="true">
@@ -242,8 +242,9 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
     <button type="button" id="ftog" aria-expanded="false" aria-controls="filters">검색·필터</button>
   </nav>
   <div class="filters" id="filters">
+    <button type="button" class="chip" aria-pressed="false" id="budgetFit">보증금 1억·월세 600만 이하 · 주차 2대+ · 욕실 2개+</button>
     <div class="search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" aria-label="동네·주소·설명·중개사·출처 검색" placeholder="동네·주소·설명·출처 검색" autocomplete="off"></div>
-    <div class="sel"><select id="zone" aria-label="권역"><option value="">권역 전체</option><option value="focus">한남·이태원·약수(신당)·옥수·성수</option><option value="yongsan">용산·이태원·한남·약수·옥수</option><option value="seoulforest">서울숲·성수·자양</option></select></div>
+    <div class="sel"><select id="zone" aria-label="권역"><option value="">권역 전체</option><option value="seoul">서울 전체</option><option value="gyeonggi">경기</option><option value="other">서울 기타</option><option value="focus">한남·이태원·약수(신당)·옥수·성수</option><option value="yongsan">용산·이태원·한남·약수·옥수</option><option value="seoulforest">서울숲·성수·자양</option></select></div>
     <div class="sel"><select id="dong" aria-label="동네"><option value="">동 전체</option></select></div>
     <div class="sel"><select id="type" aria-label="주택 유형"><option value="">유형 전체</option></select></div>
     <div class="sel"><select id="src" aria-label="중개 플랫폼"><option value="">출처 전체</option><option value="네이버">네이버부동산</option><option value="직방">직방</option><option value="다방">다방</option><option value="당근">당근부동산</option><option value="럭셔리앤하우스">럭셔리앤하우스</option></select></div>
@@ -255,6 +256,8 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
     </select></div>
     <label class="range">월세 ≤ <input type="range" id="rent" aria-label="최대 월세" min="50" max="600" step="10" value="600"><b id="rentv">600만</b></label>
     <label class="range">평수 ≥ <input type="range" id="py" aria-label="최소 평수" min="0" max="80" step="1" value="15"><b id="pyv">15평</b></label>
+    <button class="chip" id="framed">조망 사진 확인</button>
+    <button class="chip" id="monthly">월세만 · 연세 전용 제외</button>
     <button class="chip" id="corp">법인계약 가능 명시</button>
     <button class="chip" id="imm">즉시입주</button>
     <button class="chip" id="whole">독채 임대</button>
@@ -268,7 +271,7 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
     <button class="chip eyec" id="eyef">👁 안 본 매물만</button>
     <button class="chip fav" id="favonly">♥ 내 선택</button>
     <div class="sel"><select id="sort" aria-label="정렬">
-      <option value="score">점수 높은순</option><option value="p2">주차 2대 이상 명시 우선</option><option value="prom">언덕 위(돌출) 순</option><option value="rent">월세 낮은순</option><option value="rentd">월세 높은순</option><option value="py">넓은순</option>
+      <option value="outdoor">조망·독립성 우선</option><option value="score">점수 높은순</option><option value="p2">주차 2대 이상 명시 우선</option><option value="prom">언덕 위(돌출) 순</option><option value="rent">월세 낮은순</option><option value="rentd">월세 높은순</option><option value="py">넓은순</option>
       <option value="ppy">평당 월세 낮은순</option><option value="dh">집에서 가까운순</option><option value="ds">서울숲역에서 가까운순</option><option value="dep">보증금 낮은순</option><option value="confirm">최근 확인순</option><option value="nph">사진 많은순</option>
     </select></div>
     <button class="chip" id="reset">초기화</button><button class="btn pri" id="apply">결과 보기</button>
@@ -277,6 +280,7 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
 
 <main class="wrap" aria-busy="true">
   <div class="load-state" id="load-state" role="status"><strong id="load-title">매물을 불러오고 있습니다</strong><p id="load-message">사진과 최신 매물 정보를 준비하고 있습니다.</p><button type="button" class="btn" id="load-retry" hidden>다시 불러오기</button></div>
+  <p id="fitnote" hidden>보증금 1억 · 월세 600만 이하 <span>관리비 별도</span><b id="fitcount" aria-hidden="true"></b></p>
   <div class="grid" id="grid" tabindex="-1" aria-label="매물 목록" role="region"></div>
   <div class="empty" id="empty" style="display:none"><p id="empty-msg"></p><button class="btn" id="clear">필터 초기화</button></div>
   <details class="summary-box"><summary>선택 목록 복사 · 추천 기준 · 수집 현황</summary>
@@ -303,8 +307,9 @@ h3{font-size:14px;color:var(--txt2);margin:16px 0 8px;font-weight:700}
 <script src="listing-facts.js?v=20261228"></script>
 <script src="preference-score.js?v=20261228-4"></script>
 <script src="home-map.js"></script>
-<script src="spaces.js?v=20261229-2"></script>
-<script src="viewer.js?v=20261229-2"></script>
-<script src="loader.js?v=20261229-2"></script>
+<script src="spaces.js?v=20261229-3"></script>
+<script src="sightlines.js?v=20261229-3"></script>
+<script src="viewer.js?v=20261229-3"></script>
+<script src="loader.js?v=20261229-3"></script>
 </body>
 </html>

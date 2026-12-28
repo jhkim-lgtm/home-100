@@ -10,6 +10,8 @@ const R=window.RECO||{picks:[],criteria:[],excluded:[]}; const RM={}; R.picks.fo
 const V=window.VIEW30||{picks:[],criteria:[],excluded:[]}; const VM={}; V.picks.forEach((p,i)=>{p.i=i+1;p.k=resolve(p.k);VM[p.k]=p});
 const ALL=()=>[...D.top,...D.rest];
 function unitType(r) {
+  if(r.k==='daangn_4652894')return '상가주택 5층';
+  if(r.type==='타운하우스')return r.type;
   if(r.naverPhotos || r.luxePhotos)return r.type;
   const kind=[r.buildingType,r.usage,r.sub,r.type].filter(Boolean).join(' ');
   if(kind.includes('오피스텔'))return '오피스텔';
@@ -30,7 +32,10 @@ for(const row of ALL()){
   }
 }
 const focusArea=r=>/^(한남동|이태원동|약수동|신당동|옥수동|성수동[12]가|성수동)$/.test(r.dong);
-for(const row of ALL())window.applyHouseStyles(row);
+for(const row of ALL()){
+  window.reviewOutlook(row);
+  window.applyHouseStyles(row);
+}
 const TIERN={S:'최우선',A:'강력 추천',B:'대안'};
 const LS=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const SS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -45,8 +50,8 @@ const scoreLabel=r=>{const score=scoreFor(r),name=preferenceProfile.matchedCount
 const SCORE_HELP='세대 주차, 전용면적, 화장실, 주택 유형과 독립성, 전망, 촬영에 참고할 구조, 방음 시설, 법인계약 표기를 반영한 조건 점수에 이 브라우저에서 하트를 누른 매물과의 유사도 가산점을 최대 30점 더합니다. 합계는 100점을 넘지 않으며, 확인된 하트가 5건 미만이면 가산 강도를 낮춥니다. 점수가 같으면 한남·이태원·약수(신당)·옥수·성수와 선호하는 공간 특징을 먼저 봅니다. 기본 점수가 없으면 점수를 만들지 않습니다.';
 rebuildScores();
 function setSeen(k,v){ if(v)seen.add(k); else seen.delete(k); SS('h100.seen',[...seen]); const c=document.querySelector(`.card[data-k="${k}"]`); if(c){c.classList.toggle('seen',v); const e=c.querySelector('.eye'); if(e){e.classList.toggle('on',v); e.textContent=v?'봤음':'안 봄'}} updCount(); }
-const DEFAULT_STATE={uiRevision:'priority-v1',q:'',zone:'',dong:'',type:'',src:'',deposit:'',mood:'',rent:600,py:15,corp:false,imm:false,whole:false,recent:false,picked:false,b2:false,p2:false,space:false,solo:false,size20:false,outlook:false,studio:false,sound:false,fav:false,eye:'',sort:'score'};
-const SORTS=['score','rent','rentd','py','ppy','dh','ds','dep','confirm','nph','p2','prom'];
+const DEFAULT_STATE={uiRevision:'priority-v1',q:'',zone:'',dong:'',type:'',src:'',deposit:'',mood:'',rent:600,py:15,corp:false,imm:false,whole:false,recent:false,picked:false,b2:false,p2:false,framed:false,monthly:false,space:false,solo:false,size20:false,outlook:false,studio:false,sound:false,fav:false,eye:'',sort:'score'};
+const SORTS=['outdoor','score','rent','rentd','py','ppy','dh','ds','dep','confirm','nph','p2','prom'];
 const st={...DEFAULT_STATE};
 function restoreFilters(saved){
   // Retain user filters, never apply an obsolete collection or shortlist limit.
@@ -61,14 +66,21 @@ const picksView=params.get('picked')==='1';
 const daangnView=params.get('src')==='daangn';
 const focusView=params.get('area')==='focus';
 const moodView=Array.from($('#mood').options).find(o=>o.value===params.get('style'))?.value||'';
-const sharedView=params.get('space')==='1'||matchView||picksView||daangnView||focusView||!!moodView;
+const fitView=params.get('fit')==='1';
+const fitDefaults={deposit:'10000',rent:600,py:0,p2:true,b2:true,monthly:true,sort:'outdoor'};
+const budgetActive=()=>st.p2&&st.b2&&st.monthly&&st.rent===600&&st.deposit==='10000';
+const sharedView=fitView||params.get('space')==='1'||matchView||picksView||daangnView||focusView||!!moodView;
 const rentMax=Math.max(600,...ALL().map(r=>Math.ceil((Number(r.rent)||0)/10)*10));
 $('#rent').max=rentMax;
 st.rent=Math.min(rentMax,st.rent);
 if(sharedView)Object.assign(st,DEFAULT_STATE,{space:params.get('space')==='1',p2:matchView,b2:matchView,picked:picksView,src:daangnView?'당근':'',
   zone:focusView?'focus':'',mood:moodView,rent:picksView||daangnView||params.get('rent')==='all'?rentMax:DEFAULT_STATE.rent,
   py:focusView?20:daangnView?0:DEFAULT_STATE.py});
-const switches=['corp','imm','whole','recent','picked','b2','p2','space','solo','size20','outlook','studio','sound'];
+if(fitView)Object.assign(st,DEFAULT_STATE,fitDefaults,{
+  zone:['gyeonggi','seoul','focus'].includes(params.get('area'))?params.get('area'):'',
+  framed:params.get('view')==='1',whole:params.get('whole')==='1'
+});
+const switches=['framed','monthly','corp','imm','whole','recent','picked','b2','p2','space','solo','size20','outlook','studio','sound'];
 
 const won=v=>v==null?'-':(v>=10000?(v/10000).toFixed(v%10000?1:0)+'억':Math.round(v).toLocaleString('ko-KR')+'만');
 const pyf=r=>r.py?`${r.py.toFixed(r.py%1?1:0)}평`:'-';
@@ -156,12 +168,15 @@ function filter(){
   const src=ALL(); const q=st.q.trim().toLowerCase();
   const out=src.filter(r=>{
     if(st.picked&&!r.handpicked)return false;
-    if(st.deposit!==''&&(!Number.isFinite(r.dep)||r.dep>Number(st.deposit)))return false;
+    if(st.monthly&&(!Number.isFinite(r.rent)||r.rent<=0||r.k==='daangn_5131927'||
+      /(?:연세|연납|선납)[^.\n]{0,10}(?:전용|필수|만\s*가능)/.test([r.priceNote,r.desc].join('\n'))))return false;
+    if(st.framed&&!r.viewPhoto)return false;
+    if(st.deposit!==''&&(!Number.isFinite(r.dep)||r.dep<0||r.dep>Number(st.deposit)))return false;
     if(st.mood&&(st.mood==='choice' ? !r.styles.length : !r.styles.includes(st.mood)))return false;
-    if(st.zone==='focus' ? !focusArea(r) : st.zone&&r.zone!==st.zone)return false;
+    if(st.zone==='focus' ? !focusArea(r) : st.zone==='seoul' ? r.zone==='gyeonggi' : st.zone&&r.zone!==st.zone)return false;
     if(st.dong&&r.dong!==st.dong)return false; if(st.type&&r.kindLabel!==st.type)return false; if(st.src&&r.src!==st.src)return false;
     if(r.rent!=null&&r.rent>st.rent)return false; if(r.py!=null&&r.py<st.py)return false;
-    if(st.corp&&r.cv==='check')return false; if(st.imm&&!r.imm)return false; if(st.whole&&!r.whole)return false; if(st.recent&&!r.isNew)return false; if(st.b2&&(r.bathNote||!(r.baths>=2)))return false; if(st.p2&&!r.p2)return false; if(st.eye==='unseen'&&seen.has(r.k))return false; if(st.eye==='seen'&&!seen.has(r.k))return false; if(st.fav&&!favs.has(r.k))return false;
+    if(st.corp&&r.cv==='check')return false; if(st.imm&&!r.imm)return false; if(st.whole&&!r.whole)return false; if(st.recent&&!r.isNew)return false; if(st.b2&&(r.bathNote||!Number.isSafeInteger(r.baths)||r.baths<2))return false; if(st.p2&&!r.p2)return false; if(st.eye==='unseen'&&seen.has(r.k))return false; if(st.eye==='seen'&&!seen.has(r.k))return false; if(st.fav&&!favs.has(r.k))return false;
     if(st.space&&!r.space || st.solo&&!r.whole&&!r.fit?.floor || st.outlook&&!r.styles.includes('view') ||
        st.studio&&!(r.space||r.fit?.studio||r.fit?.shoot) || st.sound&&!r.fit?.sound || st.size20&&!((r.excl||(r.whole&&r.gross))>=66.1157))return false;
     if(q){const h=`${r.id} ${SRCN[r.src]} ${r.dong} ${r.dong==='신당동'?'약수':''} ${r.addr} ${r.desc} ${r.realtor} ${r.type} ${r.sub} ${r.tags} ${r.rank} ${r.kindLabel} ${r.space?.label||""} ${r.space?.note||""}`.toLowerCase(); if(!h.includes(q))return false}
@@ -184,6 +199,11 @@ function filter(){
   const S={score:byScore,rent:(a,b)=>n(a.rent)-n(b.rent),rentd:(a,b)=>n(b.rent)-n(a.rent),py:(a,b)=>(b.py||0)-(a.py||0),
     ppy:(a,b)=>n(a.rent&&a.py?a.rent/a.py:null)-n(b.rent&&b.py?b.rent/b.py:null),dh:(a,b)=>n(a.dh)-n(b.dh),ds:(a,b)=>n(a.ds)-n(b.ds),dep:(a,b)=>n(a.dep)-n(b.dep),
     confirm:(a,b)=>(b.confirm||'').localeCompare(a.confirm||''),nph:(a,b)=>(b.nph||0)-(a.nph||0),p2:(a,b)=>((b.p2?1:0)-(a.p2?1:0)),prom:(a,b)=>(b.prom??-1e9)-(a.prom??-1e9)};
+  if(st.sort==='outdoor'){
+    out.sort((a,b)=>(a.outlookReview?.rank??99)-(b.outlookReview?.rank??99)||byScore(a,b));
+    scoreRanks=new Map(out.map((r,i)=>[r.k,i+1]));
+    return out;
+  }
   const byDisplayedScore=out.slice().sort(byScore);
   scoreRanks=new Map(byDisplayedScore.filter(r=>scoreFor(r).total!=null).map((r,i)=>[r.k,i+1]));
   if(st.sort==='score')return byDisplayedScore;
@@ -210,7 +230,7 @@ function facts(r,detail=false){
   const pk=window.ListingFacts.parking(r);
   const parking={unknown:'대수 미확인',conditional:pk.compact.replace(' · 대수 미확인',' · 미확인'),conflict:'정보 상충'}[pk.kind]||pk.compact;
   return `<div class="identity"><${detail?"h3":"h2"}>${detail?esc(r.dong):`<button type="button" class="card-open" data-open="${r.k}" aria-label="${esc(r.dong+' '+listingTitle(r)+' 상세 보기')}">${esc(r.dong)}</button>`}</${detail?"h3":"h2"}>
-      <span>${esc(r.kindLabel)}${r.whole?' · 통임대':r.kindLabel==='단독주택'&&r.hh>1?` · ${r.hh}세대`:''}</span><b>${r.excl?'전용':r.gross?'연면적':'면적'} ${pyf(r)}</b></div>
+      <span>${esc(r.kindLabel)}${r.whole?' · 통임대':r.fit?.floor?' · 한 층 단독':r.kindLabel==='단독주택'&&r.hh>1?` · ${r.hh}세대`:''}</span><b>${r.excl?'전용':r.gross?'연면적':'면적'} ${pyf(r)}</b></div>
     <dl class="terms"><div><dt>보증금</dt><dd>${money(r.dep)}</dd></div><div><dt>월세</dt><dd>${money(r.rent)}</dd></div><div><dt>관리비</dt><dd>${esc(fee(r))}</dd></div></dl>
     <div class="priorities">
       <span class="${r.p2?'meets':pk.kind==='unavailable'?'no':'verify'}">${icon('parking')}주차 <b>${esc(parking)}</b></span>
@@ -222,6 +242,23 @@ function feature(r,detail=false){
   if(!pick)return '';
   const action=pick.photo&&pick.photo<=r.nph?`<button type="button" data-shot="${pick.photo-1}" aria-label="${esc(pick.label)} 사진 ${pick.photo}번 보기">사진 ${pick.photo} ↗</button>`:'<small>매물 설명</small>';
   return `<div class="feature"><strong>${esc(pick.label)}</strong>${action}</div>${detail?`<p class="shot-note">${esc(pick.note)}</p>`:''}`;
+}
+function outlookNote(r,detail=false){
+  const review=r.outlookReview;
+  if(!review)return '';
+  const dir=r.dir?.replace(/향$/,'');
+  const facing=/^[동서남북]{1,2}$/.test(dir)?dir+'향 · ':'';
+  return `<details class="sight"${detail?' open':''}><summary>${esc(facing+review.title)}</summary><p>${esc(review.detail)}</p></details>`;
+}
+function inspectionLinks(r){
+  if(!['exact','approx'].includes(r.loc)||!Number.isFinite(r.lat)||!Number.isFinite(r.lon)||!r.lat||!r.lon)return '';
+  const {x,y}=r.outlookReview||{};
+  const sat=(x&&y&&r.loc==='exact')
+    ? `https://map.kakao.com/?map_type=TYPE_SKYVIEW&urlX=${x}&urlY=${y}&level=2&name=위치`
+    : `https://www.google.com/maps/@?api=1&map_action=map&center=${r.lat}%2C${r.lon}&zoom=16&basemap=satellite`;
+  return `<div class="inspect-links"><span>${r.loc==='approx'?'반경 100m 주변':'주변 살펴보기'}</span>
+    <a href="${esc(sat)}" target="_blank" rel="noopener noreferrer">위성지도 ↗</a>
+    <a href="https://map.kakao.com/link/roadview/${r.lat},${r.lon}" target="_blank" rel="noopener noreferrer">로드뷰 ↗</a></div>`;
 }
 function profileFacts(r){
   const f=r.fit||{};
@@ -289,7 +326,7 @@ function cardMap(r){
   const point=(r.loc==='exact'||r.loc==='approx')&&Number.isFinite(r.lat)&&Number.isFinite(r.lon)
     &&Math.abs(r.lat)<=90&&Math.abs(r.lon)<=180&&r.lat!==0&&r.lon!==0;
   const district=(r.addr||'').match(/(?:^|\s)([가-힣]+구)(?=\s)/)?.[1];
-  const area=['서울특별시',district,r.dong].filter(Boolean).join(' ');
+  const area=r.zone==='gyeonggi'?'경기도 '+r.dong:['서울특별시',district,r.dong].filter(Boolean).join(' ');
   const label=!point ? '동네 기준 · 상세 위치 비공개' : r.loc==='approx'
     ? '추정 위치 · 반경 100m' : (r.addr||r.dong).replace(/^서울(?:특별)?시\s+[\w가-힣]+구\s+/,'').replace(/\s*\([^)]*\)\s*$/,'');
   const query=encodeURIComponent(point?`${r.lat},${r.lon}`:area);
@@ -303,6 +340,7 @@ function cardMap(r){
       <a href="${esc(naver)}" target="_blank" rel="noopener noreferrer">네이버지도 ↗</a>
     </div>
     <div class="location-view" data-embed="${esc(embed)}" data-title="${esc(r.dong+' 매물 구글지도 · '+label)}"></div>
+    ${inspectionLinks(r)}
   </div>`;
 }
 
@@ -334,7 +372,7 @@ function card(r){
     <button class="heart ${favs.has(r.k)?'on':''}" data-fav="${r.k}" aria-label="${esc(r.dong+' 매물 하트')}" aria-pressed="${favs.has(r.k)}">${icon('heart')}</button>
     <button class="eye ${seen.has(r.k)?'on':''}" data-eye="${r.k}" title="본 매물 표시 전환">${seen.has(r.k)?'봤음':'안 봄'}</button>
   </div>
-  <div class="body">${facts(r)}${feature(r)}
+  <div class="body">${facts(r)}${feature(r)}${outlookNote(r)}
     <div class="explain"><details class="evidence"><summary>주차·계약 근거</summary><p>${esc(pk.detail)}</p>${profileFacts(r)}${r.bathNote?`<p>화장실 · ${esc(r.bathNote)}</p>`:''}</details>
       ${scoreSummary(r)}</div>
   </div>${cardMap(r)}`;
@@ -349,6 +387,10 @@ function render(){
   g.querySelectorAll('.location-view').forEach(slot=>nearbyMaps?nearbyMaps.observe(slot):mountCardMap(slot));
   $('#empty').style.display=list.length?'none':'block';
   $('#empty-msg').textContent=st.deposit!==''?'보증금과 다른 조건을 모두 만족하는 매물이 없습니다. 보증금이 미확인인 매물은 제외했습니다.':st.p2?'이 조건에서 세대 주차 2대 이상이 명시된 매물이 없습니다. 건물 전체 대수와 세대당 평균은 제외했습니다.':st.solo?'독채 또는 한 층 단독 사용이 명시된 매물이 없습니다.':'선택한 조건에 맞는 매물이 없습니다.';
+  $('#budgetFit').classList.toggle('on',budgetActive());
+  $('#budgetFit').setAttribute('aria-pressed',String(budgetActive()));
+  $('#fitnote').hidden=!budgetActive();
+  $('#fitcount').textContent=list.length+'건';
   $('#showing').textContent=list.length+'건';
   $('#showing').title=`${st.deposit!==''?'보증금 '+money(+st.deposit)+' 이하 · ':''}평수 ${st.py}평 이상 · 월세 ${st.rent}만 이하`;
   $('#apply').textContent=list.length+'건 보기';
@@ -356,6 +398,7 @@ function render(){
   ri.classList.add('on');
   ri.innerHTML=`<div class="scope-heading"><h2>${st.fav?'내 선택':'매물 목록'}</h2><span>조건 일치 ${list.length}건</span></div>
     <details class="scope-criteria"><summary>추천·업데이트 기준</summary><p>${esc(SCORE_HELP)}</p>
+    <p>조망·독립성 순위는 실내 사진, 창 방향, 앞 건물과 도로, 마당과 이웃 세대를 함께 보고 정했습니다. 저층도 창 앞에 공간이 넉넉하면 우선했습니다. 사진과 거리뷰의 촬영 시점은 다를 수 있습니다.</p>
     <p>게시 상태 점검 ${esc(D.built)} · 정기 수집 매일 07:40</p></details>`;
   renderPreferences();
   updateFilterToggle();
@@ -366,7 +409,7 @@ function updCount(){ const base=ALL().length; const sn=list.filter(r=>seen.has(r
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1600)}
 function toggleFav(k){k=resolve(k);if(favs.has(k))favs.delete(k);else favs.add(k);SS('h100.favs',[...favs]);refreshPreferences()}
 function lineOf(r){return [listingTitle(r),parkingText(r),scoreLabel(r),`${r.dong} · ${r.kindLabel}`,
-  [seen.has(r.k)?'봤음':'',VM[r.k]?'조망 추천 '+VM[r.k].i+'위':'',RM[r.k]?'BK 추천 '+RM[r.k].i+'위':'',scoreRanks.has(r.k)?'현재 목록 점수순 '+scoreRanks.get(r.k)+'위':''].filter(Boolean).join(' · '),
+  [seen.has(r.k)?'봤음':'',VM[r.k]?'조망 추천 '+VM[r.k].i+'위':'',RM[r.k]?'BK 추천 '+RM[r.k].i+'위':'',scoreRanks.has(r.k)?(st.sort==='outdoor'?'조망·독립성 순위 ':'현재 목록 점수순 ')+scoreRanks.get(r.k)+'위':''].filter(Boolean).join(' · '),
   warning(r),r.manage?'관리비 '+r.manage:'',r.addr,r.loc!=='exact'&&r.addrEst?'추정 지번 '+r.addrEst:'',
   `${floorText(r)}${r.rooms?' · '+(r.rooms==='개방형 홀'||/룸/.test(r.rooms)?r.rooms:'방 '+r.rooms):''}${r.baths?' · 욕실 '+r.baths:''}${r.hh?' · '+r.hh+'세대':''}`,`입주 ${r.movein||'미기재'}`,
   r.tels.length?`${r.realtor||'중개사'} ${r.tels.join(', ')}`:'',memos[r.k]?'메모: '+memos[r.k]:'',r.url].filter(Boolean).join('\n')}
@@ -509,7 +552,7 @@ function drawDetail(){
       ${thumbs?`<div class="thumbs" id="thumbs">${thumbs}</div>`:''}</div>
     <div class="dbody"><div class="col">
       ${facts(r,true)}
-      ${feature(r,true)}
+      ${feature(r,true)}${outlookNote(r,true)}
       ${parkingSummary(r)}
       ${r.bathNote?`<p class="verify">화장실 · ${esc(r.bathNote)}</p>`:''}
       ${profileFacts(r)}
@@ -525,6 +568,7 @@ function drawDetail(){
         ${r.lat&&r.lon?`<a class="mapapp" href="${kakaoWeb(r)}" target="_blank" rel="noopener noreferrer">카카오맵</a>
         <a href="${googleLink(r)}" target="_blank" rel="noopener">구글맵</a>`:''}
       </div>
+      ${inspectionLinks(r)}
       <div class="dmap" id="dmap" aria-label="주변 지도"></div>
       <p class="map-caption">${r.lat&&r.lon?`OpenStreetMap · 두 손가락이나 + / − 버튼으로 확대·축소${r.loc==='approx'?' · 반경 100m 추정 위치':''}`:'상세 위치 비공개 · 네이버지도에서 동네를 볼 수 있습니다.'}</p>
       <dl class="kv">${kv}</dl>
@@ -543,7 +587,7 @@ function drawDetail(){
   $('#deye').onclick=()=>{setSeen(r.k,!seen.has(r.k));$('#deye').textContent=seen.has(r.k)?'봤음 (해제하려면 클릭)':'안 봄 (봤음으로 표시)'};
   $('#dcopy').onclick=()=>copy(lineOf(r),'매물 요약을 복사했습니다');
   $('#memo').oninput=e=>{memos[r.k]=e.target.value; if(!memos[r.k])delete memos[r.k]; SS('h100.memos',memos)};
-  document.querySelectorAll('#dlg .map-bar a,#dlg .acts .mapapp').forEach(a=>a.addEventListener('click',rememberMapVisit));
+  document.querySelectorAll('#dlg .map-bar a,#dlg .inspect-links a,#dlg .acts .mapapp').forEach(a=>a.addEventListener('click',rememberMapVisit));
   initMap(r);
   const shot=$('#dlg [data-shot]');
   if(shot)shot.onclick=()=>{idx=Number(shot.dataset.shot);showIdx();$('#detail-scroll').scrollTop=0};
@@ -637,6 +681,12 @@ switches.forEach(k=>$('#'+k).onclick=()=>{
   else if(k==='picked'&&!st.picked&&st.rent===rentMax)st.rent=DEFAULT_STATE.rent;
   syncUI();render();if(['p2','b2','space'].includes(k))window.scrollTo(0,0);
 });
+$('#budgetFit').onclick=()=>{
+  clearTimeout(qt);
+  if(budgetActive())Object.assign(st,DEFAULT_STATE);
+  else Object.assign(st,DEFAULT_STATE,fitDefaults);
+  syncUI();render();window.scrollTo(0,0);
+};
 $('#favonly').onclick=()=>{st.fav=!st.fav;syncUI();render()};
 $('#eyef').onclick=()=>{st.eye=st.eye===''?'unseen':(st.eye==='unseen'?'seen':'');syncUI();render()};
 let qt; $('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value;render()},150)};
