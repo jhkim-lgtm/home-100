@@ -6,7 +6,7 @@
     const L = window.L;
     const center = [Number(row.lat), Number(row.lon)];
     const approximate = row.loc === 'approx';
-    const label = approximate ? '추정 위치 · 반경 100m' :
+    const label = approximate ? (row.src === '다방' ? '추정 위치 · 반경 100m' : '주변 추정 위치') :
       row.loc === 'hidden' ? '주소 비공개 · 좌표 기준' : '매물 위치';
     const fallback = row.map;
     if (!L || !row.lat || !row.lon || !center.every(Number.isFinite)) {
@@ -31,7 +31,7 @@
     map.attributionControl.setPrefix(false);
     L.control.zoom({zoomInTitle: '지도 확대', zoomOutTitle: '지도 축소'}).addTo(map);
     const points = L.layerGroup().addTo(map);
-    if (approximate) {
+    if (approximate && row.src === '다방') {
       L.circle(center, {
         radius: 100, weight: 2, color: '#cf353f', fillColor: '#ef464c',
         fillOpacity: .14, interactive: false

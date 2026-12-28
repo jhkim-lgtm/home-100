@@ -9,6 +9,9 @@ const AL=D.alias||{};const resolve=k=>{let x=String(k);const visited=new Set();w
 const R=window.RECO||{picks:[],criteria:[],excluded:[]}; const RM={}; R.picks.forEach((p,i)=>{p.i=i+1;p.k=resolve(p.k);RM[p.k]=p});
 const V=window.VIEW30||{picks:[],criteria:[],excluded:[]}; const VM={}; V.picks.forEach((p,i)=>{p.i=i+1;p.k=resolve(p.k);VM[p.k]=p});
 const ALL=()=>[...D.top,...D.rest];
+const companionLink=r=>/^zigbang_[0-9]+$/.test(r.companion) ?
+  'https://www.zigbang.com/home/villa/items/'+r.companion.slice(8) : '';
+const onSource=(r,src)=>r.src===src || (src==='직방' && !!companionLink(r));
 function unitType(r) {
   if(r.k==='daangn_4652894')return '상가주택 5층';
   if(r.type==='타운하우스')return r.type;
@@ -57,6 +60,7 @@ function restoreFilters(saved){
   // Retain user filters, never apply an obsolete collection or shortlist limit.
   for(const key of Object.keys(DEFAULT_STATE))st[key]=saved?.[key]??DEFAULT_STATE[key];
   if(st.uiRevision!==DEFAULT_STATE.uiRevision||!SORTS.includes(st.sort))st.sort='score';
+  if(!Array.from($('#zone').options).some(o=>o.value===st.zone))st.zone='';
   st.uiRevision=DEFAULT_STATE.uiRevision;
 }
 restoreFilters(LS('h100.st'));
@@ -77,7 +81,7 @@ if(sharedView)Object.assign(st,DEFAULT_STATE,{space:params.get('space')==='1',p2
   zone:focusView?'focus':'',mood:moodView,rent:picksView||daangnView||params.get('rent')==='all'?rentMax:DEFAULT_STATE.rent,
   py:focusView?20:daangnView?0:DEFAULT_STATE.py});
 if(fitView)Object.assign(st,DEFAULT_STATE,fitDefaults,{
-  zone:['gyeonggi','seoul','focus'].includes(params.get('area'))?params.get('area'):'',
+  zone:focusView?'focus':'',
   framed:params.get('view')==='1',whole:params.get('whole')==='1'
 });
 const switches=['framed','monthly','corp','imm','whole','recent','picked','b2','p2','space','solo','size20','outlook','studio','sound'];
@@ -151,7 +155,7 @@ function fillDong(){
   if(!m[st.dong])st.dong='';
   for(const option of $('#src').options){
     if(!option.value)continue;
-    const count=all.filter(r=>r.src===option.value).length;
+    const count=all.filter(r=>onSource(r,option.value)).length;
     option.textContent=`${SRCN[option.value]} (${count})`;
     option.disabled=!count&&option.value!==st.src;
   }
@@ -173,13 +177,13 @@ function filter(){
     if(st.framed&&!r.viewPhoto)return false;
     if(st.deposit!==''&&(!Number.isFinite(r.dep)||r.dep<0||r.dep>Number(st.deposit)))return false;
     if(st.mood&&(st.mood==='choice' ? !r.styles.length : !r.styles.includes(st.mood)))return false;
-    if(st.zone==='focus' ? !focusArea(r) : st.zone==='seoul' ? r.zone==='gyeonggi' : st.zone&&r.zone!==st.zone)return false;
-    if(st.dong&&r.dong!==st.dong)return false; if(st.type&&r.kindLabel!==st.type)return false; if(st.src&&r.src!==st.src)return false;
+    if(st.zone==='focus' ? !focusArea(r) : st.zone&&r.zone!==st.zone)return false;
+    if(st.dong&&r.dong!==st.dong)return false; if(st.type&&r.kindLabel!==st.type)return false; if(st.src&&!onSource(r,st.src))return false;
     if(r.rent!=null&&r.rent>st.rent)return false; if(r.py!=null&&r.py<st.py)return false;
     if(st.corp&&r.cv==='check')return false; if(st.imm&&!r.imm)return false; if(st.whole&&!r.whole)return false; if(st.recent&&!r.isNew)return false; if(st.b2&&(r.bathNote||!Number.isSafeInteger(r.baths)||r.baths<2))return false; if(st.p2&&!r.p2)return false; if(st.eye==='unseen'&&seen.has(r.k))return false; if(st.eye==='seen'&&!seen.has(r.k))return false; if(st.fav&&!favs.has(r.k))return false;
     if(st.space&&!r.space || st.solo&&!r.whole&&!r.fit?.floor || st.outlook&&!r.styles.includes('view') ||
        st.studio&&!(r.space||r.fit?.studio||r.fit?.shoot) || st.sound&&!r.fit?.sound || st.size20&&!((r.excl||(r.whole&&r.gross))>=66.1157))return false;
-    if(q){const h=`${r.id} ${SRCN[r.src]} ${r.dong} ${r.dong==='신당동'?'약수':''} ${r.addr} ${r.desc} ${r.realtor} ${r.type} ${r.sub} ${r.tags} ${r.rank} ${r.kindLabel} ${r.space?.label||""} ${r.space?.note||""}`.toLowerCase(); if(!h.includes(q))return false}
+    if(q){const h=`${r.id} ${SRCN[r.src]} ${companionLink(r)?'직방 '+r.companion.slice(8):''} ${r.dong} ${r.dong==='신당동'?'약수':''} ${r.addr} ${r.desc} ${r.realtor} ${r.type} ${r.sub} ${r.tags} ${r.rank} ${r.kindLabel} ${r.space?.label||""} ${r.space?.note||""}`.toLowerCase(); if(!h.includes(q))return false}
     return true;
   });
   // These two adverts show the same interior with different payment terms.
@@ -256,7 +260,7 @@ function inspectionLinks(r){
   const sat=(x&&y&&r.loc==='exact')
     ? `https://map.kakao.com/?map_type=TYPE_SKYVIEW&urlX=${x}&urlY=${y}&level=2&name=위치`
     : `https://www.google.com/maps/@?api=1&map_action=map&center=${r.lat}%2C${r.lon}&zoom=16&basemap=satellite`;
-  return `<div class="inspect-links"><span>${r.loc==='approx'?'반경 100m 주변':'주변 살펴보기'}</span>
+  return `<div class="inspect-links"><span>${r.loc==='approx'&&r.src==='다방'?'반경 100m 주변':'주변 살펴보기'}</span>
     <a href="${esc(sat)}" target="_blank" rel="noopener noreferrer">위성지도 ↗</a>
     <a href="https://map.kakao.com/link/roadview/${r.lat},${r.lon}" target="_blank" rel="noopener noreferrer">로드뷰 ↗</a></div>`;
 }
@@ -304,7 +308,7 @@ function wirePreview(el,r){
     track.scrollTo({left:Math.round(i*track.getBoundingClientRect().width),behavior:jump||matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   };
   el.seekPreview=move;
-  const initial=previewIndex.get(r.k)??0;
+  const initial=previewIndex.get(r.k)??(budgetActive()&&r.viewPhoto?r.viewPhoto-1:0);
   update(initial);
   if(initial)requestAnimationFrame(()=>{if(el.isConnected)move(initial,true)});
   track.addEventListener('scroll',()=>{if(current()!==previewIndex.get(r.k))update(current())},{passive:true});
@@ -326,9 +330,9 @@ function cardMap(r){
   const point=(r.loc==='exact'||r.loc==='approx')&&Number.isFinite(r.lat)&&Number.isFinite(r.lon)
     &&Math.abs(r.lat)<=90&&Math.abs(r.lon)<=180&&r.lat!==0&&r.lon!==0;
   const district=(r.addr||'').match(/(?:^|\s)([가-힣]+구)(?=\s)/)?.[1];
-  const area=r.zone==='gyeonggi'?'경기도 '+r.dong:['서울특별시',district,r.dong].filter(Boolean).join(' ');
+  const area=['서울특별시',district,r.dong].filter(Boolean).join(' ');
   const label=!point ? '동네 기준 · 상세 위치 비공개' : r.loc==='approx'
-    ? '추정 위치 · 반경 100m' : (r.addr||r.dong).replace(/^서울(?:특별)?시\s+[\w가-힣]+구\s+/,'').replace(/\s*\([^)]*\)\s*$/,'');
+    ? (r.src==='다방'?'추정 위치 · 반경 100m':'주변 추정 위치') : (r.addr||r.dong).replace(/^서울(?:특별)?시\s+[\w가-힣]+구\s+/,'').replace(/\s*\([^)]*\)\s*$/,'');
   const query=encodeURIComponent(point?`${r.lat},${r.lon}`:area);
   const embed=`https://www.google.com/maps?hl=ko&q=${query}&z=${point?16:14}&output=embed`;
   const google=`https://www.google.com/maps/search/?api=1&query=${query}`;
@@ -561,7 +565,7 @@ function drawDetail(){
       ${VM[r.k]?`<div class="rbox" style="border-color:rgba(31,143,106,.5);background:rgba(31,143,106,.12)"><div class="rt">🏞 조망 추천 ${VM[r.k].i}위 — ${esc(VM[r.k].title)}</div><div class="tagsrow" style="margin:0 0 6px">${VM[r.k].vt.map(t=>`<span class="tg g">${esc(t)}</span>`).join('')}</div><ul>${VM[r.k].why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>${VM[r.k].caution?`<div class="cau">⚠️ ${esc(VM[r.k].caution)}</div>`:''}</div>`:''}
       ${RM[r.k]?`<div class="rbox"><div class="rt">⭐ BK 추천 ${RM[r.k].i} · ${TIERN[RM[r.k].tier]} — ${esc(RM[r.k].title)}</div><ul>${RM[r.k].why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>${RM[r.k].caution?`<div class="cau">⚠️ ${esc(RM[r.k].caution)}</div>`:''}</div>`:''}
       <h3 style="margin-top:0">위치</h3>
-      <div class="addrbox">📍 ${r.loc==='exact'||!r.lat||!r.lon?esc(r.addr):`${esc(r.addr)} <span class="est">· ${r.loc==='approx'?'다방 추정 지번 ':'추정 지번 '}${esc(r.addrEst||'미확인')}</span>`}${r.roadEst?`<br><span style="color:var(--txt2)">도로명(추정) ${esc(r.roadEst)}</span>`:''}${r.elev!=null?`<br><span style="color:var(--txt2)">해발 ${r.elev}m · 주변 300m 대비 ${r.prom>0?'+':''}${r.prom}m${r.open&&r.open.length?` · 트인 방향 ${r.open.join('·')}`:''}</span>`:''}</div>
+      <div class="addrbox">📍 ${r.loc==='exact'||!r.lat||!r.lon||r.loc==='approx'&&r.src!=='다방'?esc(r.addr):`${esc(r.addr)} <span class="est">· ${r.loc==='approx'?'다방 추정 지번 ':'추정 지번 '}${esc(r.addrEst||'미확인')}</span>`}${r.roadEst?`<br><span style="color:var(--txt2)">도로명(추정) ${esc(r.roadEst)}</span>`:''}${r.elev!=null?`<br><span style="color:var(--txt2)">해발 ${r.elev}m · 주변 300m 대비 ${r.prom>0?'+':''}${r.prom}m${r.open&&r.open.length?` · 트인 방향 ${r.open.join('·')}`:''}</span>`:''}</div>
       <div class="map-bar">
         <a class="btn mapapp naver-primary" href="${naverWeb(r)}" target="_blank" rel="noopener noreferrer" aria-label="네이버지도 새 탭에서 열기">네이버지도 ↗</a>
         ${isMobile&&r.lat&&r.lon?`<a class="mapapp naver-native" href="${naverLink(r)}" aria-label="네이버지도 앱에서 열기">앱에서 열기</a>`:''}
@@ -570,10 +574,11 @@ function drawDetail(){
       </div>
       ${inspectionLinks(r)}
       <div class="dmap" id="dmap" aria-label="주변 지도"></div>
-      <p class="map-caption">${r.lat&&r.lon?`OpenStreetMap · 두 손가락이나 + / − 버튼으로 확대·축소${r.loc==='approx'?' · 반경 100m 추정 위치':''}`:'상세 위치 비공개 · 네이버지도에서 동네를 볼 수 있습니다.'}</p>
+      <p class="map-caption">${r.lat&&r.lon?`OpenStreetMap · 두 손가락이나 + / − 버튼으로 확대·축소${r.loc==='approx'?(r.src==='다방'?' · 반경 100m 추정 위치':' · 주변 추정 위치'):''}`:'상세 위치 비공개 · 네이버지도에서 동네를 볼 수 있습니다.'}</p>
       <dl class="kv">${kv}</dl>
       <div class="corpbox ${r.cv==='check'?'check':'high'}">${esc(r.corp)}<span>${esc(r.corpHint||'설명문에 법인 관련 언급 없음')} · 문의할 내용 · 법인 명의 계약, 전입, 상업 촬영 가능 여부, 방음과 허용 시간</span></div>
       <div class="acts"><a class="btn pri" href="${r.url}" target="_blank" rel="noopener">${SRCN[r.src]} 원문 보기 ↗</a><a class="btn mapapp" href="${naverWeb(r)}" target="_blank" rel="noopener noreferrer">네이버지도 ↗</a>
+        ${companionLink(r)?`<a class="btn" href="${companionLink(r)}" target="_blank" rel="noopener noreferrer">직방 원문 보기 ↗</a>`:''}
         ${comparison?`<a class="btn" href="${esc(comparison.url)}" target="_blank" rel="noopener noreferrer">${SRCN[comparison.src]} 비교 공고 ↗</a>`:''}
         ${/^\d+$/.test(r.companionNaver)?`<a class="btn" href="https://fin.land.naver.com/articles/${r.companionNaver}" target="_blank" rel="noopener noreferrer">주차 비교 공고 ↗</a>`:''}
         <button class="btn" id="dfav">${favs.has(r.k)?'♥ 선택됨':'♡ 선택'}</button><button class="btn" id="deye">봤음 (해제하려면 클릭)</button><button class="btn" id="dcopy">요약 복사</button></div>

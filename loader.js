@@ -28,6 +28,16 @@
     return parseAssignment(await response.text(), variable);
   }
 
+  // Also enforce the city boundary on cached feeds and links from earlier releases.
+  const districts = new Set('강남구 강동구 강북구 강서구 관악구 광진구 구로구 금천구 노원구 도봉구 동대문구 동작구 마포구 서대문구 서초구 성동구 성북구 송파구 양천구 영등포구 용산구 은평구 종로구 중구 중랑구'.split(' '));
+  function inSeoul(row) {
+    if (row.zone === 'gyeonggi' || typeof row.addr !== 'string') return false;
+    const [first,second] = row.addr.trim().split(/\s+/);
+    if (['서울','서울시','서울특별시'].includes(first)) return districts.has(second);
+    if (first === '중구') return ['신당동','약수동','장충동1가','장충동2가'].includes(row.dong);
+    return districts.has(first) && !['강서구','강동구','강북구'].includes(first);
+  }
+
   function validate(data, reco, view) {
     if (!data || !Array.isArray(data.top) || !Array.isArray(data.rest) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(data.built) || !/^\d{4}-\d{2}-\d{2}$/.test(data.collected)) {
@@ -93,6 +103,7 @@
       validate(data, reco, view);
       const known = new Set();
       const allowed = row => {
+        if (!inSeoul(row)) return false;
         const source = row.k.split('_')[0];
         const individual = (source==='naver' && !!row.naverPhotos) ||
           ((source==='zigbang' || source==='dabang') && !!row.photoUrls);
